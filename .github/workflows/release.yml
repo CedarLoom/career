@@ -18,7 +18,7 @@ jobs:
   release-please:
     if: github.repository == 'CedarLoom/career' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
-    # The App's private key is a secret of this environment, which only runs on main.
+    # The App's private key is a secret of this environment; the owner limits its deployment branches to main.
     environment: release
     timeout-minutes: 10
     concurrency:
