@@ -72,6 +72,7 @@ The fields are the Dataview inline fields that [Obsidian](https://obsidian.md/) 
 
 - Claude Code: `/plugin` or `claude plugin disable career@career`.
 - Codex: in `~/.codex/config.toml`, set `enabled = false` under `[plugins."career@career"]`.
+- Copilot CLI: `copilot plugin disable career`.
 
 ## License
 

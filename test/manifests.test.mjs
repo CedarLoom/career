@@ -1,6 +1,7 @@
 // The four host manifests, the marketplace and the skill: one name, one version, and a skill that runs only when typed.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 
 const json = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
@@ -27,7 +28,7 @@ test('the skill runs only when typed', () => {
 });
 
 test('no em dash in tracked text', () => {
-  for (const path of ['README.md', 'AGENTS.md', 'skills/career/SKILL.md', 'skills/career/references/log.md', 'skills/career/references/digest.md', 'skills/career/references/setup.md']) {
-    assert.ok(!readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').includes('—'), path);
+  for (const path of execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n').filter(Boolean)) {
+    assert.ok(!readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').includes('\u2014'), path);
   }
 });
