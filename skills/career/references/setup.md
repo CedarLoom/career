@@ -1,0 +1,9 @@
+# setup
+
+Pick where wins go. It changes no win or digest.
+
+1. Read `config.json` in `$CAREER_HOME`, by default `~/.config/career/`. When it exists, show its values and ask what to change.
+2. Ask for the career folder, suggesting `~/career`. Create it, with `wins/` and `digests/`, only after the user's yes. A folder that exists is used as it is.
+3. Ask whether wins should go into a second-brain vault instead of `wins/`. Only after a yes, run `sb ensure`: on success set `vault` to `"second-brain"`; on an error, or when the shell finds no `sb`, show the message, keep the folder alone and say so.
+4. Ask for review criteria, one per line as `<name>: <what it means>`, or none. Without second-brain, add them under `## Criteria` in `criteria.md`, creating the file with `# Criteria`, a blank line and `## Criteria` when missing. With second-brain, the criteria live in the vault's `goals.md`: tell the user to add them there under `### Criteria` of `## Review criteria`.
+5. Write `config.json` with `folder` and, when set, `vault`, keeping any other key. Show the user the result.

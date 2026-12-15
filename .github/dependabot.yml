@@ -1,0 +1,19 @@
+# Version updates for the `uses:` pins (SHA plus version comment), weekly, each waiting until the release is 3 days old.
+# Security updates are not delayed. Each group takes minor and patch updates only: a major opens its own pull request.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    commit-message: { prefix: chore, include: scope }
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 3
+    groups:
+      actions:
+        patterns: ['*']
+        update-types: [minor, patch]
+      actions-security:
+        applies-to: security-updates
+        patterns: ['*']
+        update-types: [minor, patch]
