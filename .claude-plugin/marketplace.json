@@ -1,0 +1,16 @@
+{
+  "name": "career",
+  "owner": {
+    "name": "CedarLoom",
+    "url": "https://github.com/CedarLoom"
+  },
+  "description": "career: your wins at work, logged as plain Markdown.",
+  "plugins": [
+    {
+      "name": "career",
+      "source": "./",
+      "description": "Logs your wins at work and drafts digests from them, as plain Markdown files in a folder you pick.",
+      "category": "productivity"
+    }
+  ]
+}
