@@ -1,0 +1,5 @@
+[
+  {"url": "https://github.com/acme/platform/pull/412", "title": "Cache the deploy images", "closedAt": "2026-11-21T10:12:00Z", "repository": {"name": "platform", "nameWithOwner": "acme/platform"}},
+  {"url": "https://github.com/acme/platform/pull/431", "title": "Retry flaky upload jobs", "closedAt": "2026-11-18T14:30:00Z", "repository": {"name": "platform", "nameWithOwner": "acme/platform"}},
+  {"url": "https://github.com/acme/platform/pull/440", "title": "Add a cache to the search API", "closedAt": "2026-11-26T09:05:00Z", "repository": {"name": "platform", "nameWithOwner": "acme/platform"}}
+]

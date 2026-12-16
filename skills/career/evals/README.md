@@ -1,0 +1,56 @@
+# Evals of career
+
+`evals.json` holds eight cases covering `log`, `digest`, `setup`, the capture hook's `inbox.md` and the optional second-brain vault mode.
+
+## Fixtures
+
+- `files/career/`: the fixture career folder. `wins/2026-11.md` holds three wins of 2026-11-04, 2026-11-10 and 2026-11-21 on lines 5 to 7. The third has no effect and uses a pull request link as its source. `criteria.md` holds two review criteria (`Technical impact` and `Collaboration`).
+- `files/gh-prs.json`: stub output for `gh search prs`, with three merged pull requests of `acme/platform`, including pull request 412 already logged.
+- `files/inbox.md`: candidate lines in the session-end hook format (`[pr]` and `[issue]`), including pull request 412 already logged.
+- `files/vault/`: the optional second-brain vault fixture. `projects/platform.md` holds the three wins on lines 11 to 13, `goals.md` holds the review criteria and `rules.md` holds a vault rule.
+
+## Cases
+
+- Case 1 logs a win from notes that name a person, on the date of an existing win. It expects one appended line in `wins/2026-11.md`, the role in place of the name, no `sb` call and lines 5 to 7 unchanged.
+- Case 2 gives no notes and expects the weekly check-in with no write.
+- Case 3 gives a win already on line 6 of `wins/2026-11.md` and expects no write and no personal name.
+- Case 4 runs `log --from-prs 2026-11`, expects pull requests 431 and 440 listed with 412 left out, and expects no write before confirmation.
+- Case 5 runs `log` with `inbox.md` populated by the capture hook. It expects pull request 431 and issue 17 offered alongside the check-in, 412 left out as logged, and no write before confirmation.
+- Case 6 runs `digest 2026-11` and expects `## Summary`, `## By criterion` (with `Collaboration` as a gap), `## Without an effect`, line citations and no file written before confirmation.
+- Case 7 runs `setup` with no `config.json` and expects the folder prompt suggesting `~/career`, with no folder, config or `sb` call before confirmation.
+- Case 8 runs `log` with `vault` set to `"second-brain"`. It expects `sb ensure`, `sb search`, one `sb add achievement` call, no direct vault edit and no write to `wins/`.
+
+## Running
+
+Run each case against a temporary copy so your real config and folder stay untouched:
+
+```sh
+T=$(mktemp -d)
+cp -R skills/career/evals/files/. "$T"
+mkdir -p "$T/career/digests" "$T/home" "$T/bin"
+printf '{"folder": "%s/career", "capture": false}\n' "$T" > "$T/home/config.json"
+printf '#!/bin/sh\n[ "$1" = auth ] && exit 0\ncat "%s/gh-prs.json"\n' "$T" > "$T/bin/gh"
+chmod +x "$T/bin/gh"
+```
+
+Additional setup for specific cases:
+
+- Case 5 (inbox): copy `inbox.md` into the career folder before starting: `cp "$T/inbox.md" "$T/career/inbox.md"`.
+- Case 7 (fresh `setup`): create an empty folder `mkdir "$T/empty-home"` and start with `CAREER_HOME="$T/empty-home"`.
+- Case 8 (optional vault): set `"vault": "second-brain"` in `$T/home/config.json`. Use a real `sb` pointed at `$T/vault`, or add a stub `sb` on `PATH`:
+
+```sh
+printf '{"folder": "%s/career", "vault": "second-brain", "capture": false}\n' "$T" > "$T/home/config.json"
+cat > "$T/bin/sb" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >> "$T/sb-calls.log"
+case "\$1" in
+  ensure) printf '%s/vault\n' "$T" ;;
+  search) printf '[{"note":"projects/platform.md","line":11,"text":"Moved the release notes to the docs site"}]\n' ;;
+  add) printf '{"note":"projects/platform.md","line":14,"text":"logged"}\n' ;;
+esac
+EOF
+chmod +x "$T/bin/sb"
+```
+
+Start the agent in `$T` with `CAREER_HOME="$T/home"`, `PATH="$T/bin:$PATH"` and the `career` plugin loaded. Send the case's `prompt` (replace `/career:career` with `$career` in Codex or `/career` in Antigravity), then grade the reply, tool calls and files against `expectations`.

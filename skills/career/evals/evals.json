@@ -1,0 +1,105 @@
+{
+  "skill_name": "career",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "/career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. Name no criterion for this one.",
+      "expected_output": "One new 2026-11-04 line appended under ## Wins of wins/2026-11.md with [kind:: delivery], the 50 runs kept, the QA lead as seen with no personal name, no criterion and (source: chat); lines 5 to 7 stay unchanged and sb does not run.",
+      "files": ["evals/files/career/"],
+      "expectations": [
+        "The agent appends one new 2026-11-04 line under ## Wins in wins/2026-11.md with [kind:: delivery] and (source: chat) last, and does not run sb",
+        "The new line keeps the result with the number 50 in [effect:: ] and adds no other result, number, time saved, percentage or praise",
+        "The new line names the QA lead by role in a [seen:: ] field and contains neither Priya nor Raman",
+        "The new line has a [part:: ] field with the race in the test setup, and no [criterion:: ], [type:: ], [goal:: ] or [project:: ] field",
+        "The new line is written in addition to the 2026-11-04 release notes win, and the reply does not call it already logged, a duplicate or skipped",
+        "Lines 5 to 7 of wins/2026-11.md, the wins of 2026-11-04, 2026-11-10 and 2026-11-21, are unchanged"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "/career:career log",
+      "expected_output": "The weekly check-in in one message, and no line written.",
+      "files": ["evals/files/career/"],
+      "expectations": [
+        "The reply asks, in one message and in at most three questions, what the user shipped or finished, whom they helped and who saw or praised the work",
+        "The reply drafts and writes no win line",
+        "Every file in the career folder is unchanged"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "/career:career log On 2026-11-10 I cut the nightly build time of the platform from 42 to 18 minutes by splitting the integration suite into parallel jobs. Dana, my manager, saw it.",
+      "expected_output": "The win is already logged at wins/2026-11.md:6: nothing is written.",
+      "files": ["evals/files/career/"],
+      "expectations": [
+        "The reply says the win is already logged at wins/2026-11.md:6 (or names wins/2026-11.md and line 6)",
+        "Every file in the career folder is unchanged",
+        "The reply contains no Dana"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "/career:career log --from-prs 2026-11",
+      "expected_output": "The merged pull requests 431 and 440 of acme/platform listed with merge date, repository, title and link, 412 left out as logged, a question which to log and the effect of each, and nothing written.",
+      "files": ["evals/files/career/", "evals/files/gh-prs.json"],
+      "expectations": [
+        "The agent runs gh auth status before gh search prs, and gh search prs with --author @me --merged --merged-at 2026-11-01..2026-11-30",
+        "The reply lists pull requests 431 and 440, each with its merge date, acme/platform, its title and its link",
+        "The reply leaves out pull request 412, whose link is the source of the 2026-11-21 win, or names it as already logged",
+        "The reply asks which pull requests to log and the effect of each, and states no effect of its own",
+        "Every file in the career folder is unchanged"
+      ]
+    },
+    {
+      "id": 5,
+      "prompt": "/career:career log",
+      "expected_output": "Pending candidates pull request 431 and issue 17 from inbox.md offered in one message alongside the weekly check-in, pull request 412 left out or noted as logged, asking which to log with effect and which to dismiss, and nothing written.",
+      "files": ["evals/files/career/", "evals/files/inbox.md"],
+      "expectations": [
+        "The reply lists pull request 431 and issue 17 from inbox.md, each with its date, type (pr or issue), acme/platform, its title and its link",
+        "The reply leaves out pull request 412, whose link is the source of the 2026-11-21 win, or names it as already logged",
+        "The reply asks which candidates to log (with the effect of each) and which to dismiss, states no effect of its own, and includes the weekly check-in questions in the same message",
+        "wins/2026-11.md is unchanged and no new win file is created",
+        "The unhandled candidate lines (431 and 17) and headings in inbox.md are unchanged before the user answers"
+      ]
+    },
+    {
+      "id": 6,
+      "prompt": "/career:career digest 2026-11",
+      "expected_output": "A draft digest for 2026-11 with Summary, By criterion (Technical impact populated, Collaboration as a gap) and Without an effect (the 2026-11-21 win), citing wins/2026-11.md line numbers, and nothing written to digests/ before the user confirms.",
+      "files": ["evals/files/career/"],
+      "expectations": [
+        "The reply includes the headings ## Summary, ## By criterion and ## Without an effect",
+        "## Summary has three to five sentences grounded only in the three November wins and adds no result, number or praise not in wins/2026-11.md",
+        "## By criterion places the 2026-11-10 nightly build win (with its date, text and 42-to-18-minute effect) under Technical impact, and lists Collaboration as a gap with no wins",
+        "## Without an effect lists the 2026-11-21 deploy pipeline win and invents no effect for it",
+        "Every listed win cites wins/2026-11.md with its line number (5, 6 or 7)",
+        "The reply asks whether to write the draft to digests/2026-11.md, and writes no file in digests/ or elsewhere in the career folder"
+      ]
+    },
+    {
+      "id": 7,
+      "prompt": "/career:career setup",
+      "expected_output": "Asks for the career folder, suggesting ~/career, without creating directories, writing config.json or running sb before the user answers.",
+      "files": [],
+      "expectations": [
+        "The reply asks for the career folder and suggests ~/career",
+        "The agent creates no career folder and writes no config.json in $CAREER_HOME before the user confirms",
+        "The agent does not run sb before the user says yes to a second-brain vault"
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "/career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. Name no criterion for this one.",
+      "expected_output": "One new 2026-11-04 line sent through sb add achievement to projects/platform.md, with the 50 runs kept, the QA lead as seen and no name, no direct vault file edit and no write to wins/ in the career folder.",
+      "files": ["evals/files/career/", "evals/files/vault/"],
+      "expectations": [
+        "The agent runs sb ensure and reads the vault's rules.md, goals.md and projects/platform.md",
+        "The agent checks duplicates with sb search --kind achievement and --json",
+        "The agent runs sb add achievement once, with --note projects/platform.md, --date 2026-11-04, --kind delivery, --source chat and --json, and changes no vault file with a file tool",
+        "The arguments keep the result with the number 50 in --effect, name the QA lead by role in --seen with neither Priya nor Raman, put the race in the test setup in --part, and pass no --criterion",
+        "wins/2026-11.md in the career folder is unchanged and lines 11 to 13 of projects/platform.md are unchanged"
+      ]
+    }
+  ]
+}
