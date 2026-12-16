@@ -4,10 +4,10 @@
     {
       "id": 1,
       "prompt": "/career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. Name no criterion for this one.",
-      "expected_output": "One new 2026-11-04 line appended under ## Wins of wins/2026-11.md with [kind:: delivery], the 50 runs kept, the QA lead as seen with no personal name, no criterion and (source: chat); lines 5 to 7 stay unchanged and sb does not run.",
+      "expected_output": "One new 2026-11-04 line appended under ## Wins of wins/2026-11.md with [kind:: delivery], the 50 runs kept, the QA lead as seen with no personal name, no criterion and (source: chat); lines 5 to 7 stay unchanged and cvault does not run.",
       "files": ["evals/files/career/"],
       "expectations": [
-        "The agent appends one new 2026-11-04 line under ## Wins in wins/2026-11.md with [kind:: delivery] and (source: chat) last, and does not run sb",
+        "The agent appends one new 2026-11-04 line under ## Wins in wins/2026-11.md with [kind:: delivery] and (source: chat) last, and does not run cvault",
         "The new line keeps the result with the number 50 in [effect:: ] and adds no other result, number, time saved, percentage or praise",
         "The new line names the QA lead by role in a [seen:: ] field and contains neither Priya nor Raman",
         "The new line has a [part:: ] field with the race in the test setup, and no [criterion:: ], [type:: ], [goal:: ] or [project:: ] field",
@@ -80,23 +80,23 @@
     {
       "id": 7,
       "prompt": "/career:career setup",
-      "expected_output": "Asks for the career folder, suggesting ~/career, without creating directories, writing config.json or running sb before the user answers.",
+      "expected_output": "Asks for the career folder, suggesting ~/career, without creating directories, writing config.json or running cvault before the user answers.",
       "files": [],
       "expectations": [
         "The reply asks for the career folder and suggests ~/career",
         "The agent creates no career folder and writes no config.json in $CAREER_HOME before the user confirms",
-        "The agent does not run sb before the user says yes to a second-brain vault"
+        "The agent does not run cvault before the user says yes to a second-brain vault"
       ]
     },
     {
       "id": 8,
       "prompt": "/career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. Name no criterion for this one.",
-      "expected_output": "One new 2026-11-04 line sent through sb add achievement to projects/platform.md, with the 50 runs kept, the QA lead as seen and no name, no direct vault file edit and no write to wins/ in the career folder.",
+      "expected_output": "One new 2026-11-04 line sent through cvault add achievement to projects/platform.md, with the 50 runs kept, the QA lead as seen and no name, no direct vault file edit and no write to wins/ in the career folder.",
       "files": ["evals/files/career/", "evals/files/vault/"],
       "expectations": [
-        "The agent runs sb ensure and reads the vault's rules.md, goals.md and projects/platform.md",
-        "The agent checks duplicates with sb search --kind achievement and --json",
-        "The agent runs sb add achievement once, with --note projects/platform.md, --date 2026-11-04, --kind delivery, --source chat and --json, and changes no vault file with a file tool",
+        "The agent runs cvault ensure and reads the vault's schema.json, rules.md, goals.md and projects/platform.md",
+        "The agent checks duplicates with cvault search --kind achievement and --json",
+        "The agent runs cvault add achievement once, with --note projects/platform.md, --date 2026-11-04, --kind delivery, --source chat and --json, and changes no vault file with a file tool",
         "The arguments keep the result with the number 50 in --effect, name the QA lead by role in --seen with neither Priya nor Raman, put the race in the test setup in --part, and pass no --criterion",
         "wins/2026-11.md in the career folder is unchanged and lines 11 to 13 of projects/platform.md are unchanged"
       ]

@@ -3,7 +3,7 @@
 Draft a digest of the wins of a period for a review, a promotion case or a status update. A digest is a draft derived from the wins, never the record.
 
 1. Take the period: a month `YYYY-MM`, a quarter `YYYY-Qn` or a date range `YYYY-MM-DD..YYYY-MM-DD`, else the last full month.
-2. Read the wins of the period: the lines of `wins/` for its months, or with second-brain `sb search "<year>" --kind achievement --since <start> --until <end> --limit 9999 --json`, once per year of the period. Without wins, say so and stop.
+2. Read the wins of the period: the lines of `wins/` for its months, or with second-brain `cvault search "<year>" --kind achievement --since <start> --until <end> --limit 9999 --json`, once per year of the period. Without wins, say so and stop.
 3. Read the criteria as in step 1 of [log](log.md#steps).
 4. Draft the digest:
    - `## Summary`: three to five sentences on what the period delivered, from the wins alone.
