@@ -21,10 +21,12 @@ const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 const EXCERPT_CHARS = 120;
 // Reviewers who work on the repository; anyone else can approve a public pull request.
 const TRUSTED_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+// shortcut: one page of 100 pull requests and their last 100 approvals, as the searches above stop at 100; page with
+// pageInfo when a session-end window holds more.
 const REVIEWS_QUERY = `query($q: String!) {
   search(query: $q, type: ISSUE, first: 100) {
     nodes { ... on PullRequest { title repository { nameWithOwner }
-      reviews(states: APPROVED, last: 20) { nodes { url body submittedAt authorAssociation author { __typename } } } } }
+      reviews(states: APPROVED, last: 100) { nodes { url body submittedAt authorAssociation author { __typename } } } } }
   }
 }`;
 
