@@ -7,7 +7,7 @@
 // Does nothing when config is missing, capture is not true, gh is missing or signed out, or offline, and never fails
 // the session.
 import { spawnSync } from 'node:child_process';
-import { closeSync, constants, fstatSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, fchmodSync, fstatSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 
@@ -160,7 +160,8 @@ function appendCandidates(inboxPath, exists, lines) {
   }
   const fd = openSync(inboxPath, constants.O_RDWR | constants.O_APPEND | constants.O_NOFOLLOW);
   try {
-    const { size } = fstatSync(fd);
+    const { size, mode } = fstatSync(fd);
+    if (process.platform !== 'win32' && (mode & 0o077) !== 0) fchmodSync(fd, 0o600);
     if (size === 0) {
       writeFileSync(fd, `${INBOX_HEADER}${block}`);
     } else {

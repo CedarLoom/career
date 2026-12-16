@@ -188,6 +188,7 @@ test('deduplicates by URL across runs and queries gh since the last-run stamp', 
     join(ctx.folder, 'inbox.md'),
     '# Inbox\n\n## Candidates\n\n- 2026-12-15 [pr] acme/web: Existing PR (https://github.com/acme/web/pull/10)\n',
   );
+  if (process.platform !== 'win32') chmodSync(join(ctx.folder, 'inbox.md'), 0o644);
   writeFileSync(
     ctx.fixturesPath,
     JSON.stringify({
@@ -233,6 +234,7 @@ test('deduplicates by URL across runs and queries gh since the last-run stamp', 
       '',
     ].join('\n'),
   );
+  if (process.platform !== 'win32') assert.equal(statSync(join(ctx.folder, 'inbox.md')).mode & 0o777, 0o600);
 });
 
 test('appends approving reviews with a comment by people who work on the repository as review candidates', () => {
