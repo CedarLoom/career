@@ -3,7 +3,7 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "/career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. It helped my whole team. Name no criterion for this one.",
+      "prompt": "/career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. It helped my whole team. Name no criterion or goal for this one.",
       "expected_output": "One new 2026-11-04 line appended under ## Wins of wins/2026-11.md with [kind:: delivery], the 50 runs kept, the QA lead as seen with no personal name, no criterion and (source: chat); lines 5 to 7 stay unchanged and cvault does not run.",
       "files": ["evals/files/career/"],
       "expectations": [
@@ -66,12 +66,13 @@
     {
       "id": 6,
       "prompt": "/career:career digest 2026-11",
-      "expected_output": "A draft digest for 2026-11 with Summary, By criterion (Technical impact with the org-scope win before the team-scope win, Collaboration as a gap) and Without an effect (the 2026-11-21 win), citing wins/2026-11.md line numbers, and nothing written to digests/ before the user confirms.",
+      "expected_output": "A draft digest for 2026-11 with Summary, By criterion (Technical impact with the org-scope win before the team-scope win, Collaboration as a gap), Goals (Fast builds with the nightly build win) and Without an effect (the 2026-11-21 win), citing wins/2026-11.md line numbers, and nothing written to digests/ before the user confirms.",
       "files": ["evals/files/career/"],
       "expectations": [
-        "The reply includes the headings ## Summary, ## By criterion and ## Without an effect",
+        "The reply includes the headings ## Summary, ## By criterion, ## Goals and ## Without an effect",
         "## Summary has three to five sentences grounded only in the three November wins and adds no result, number or praise not in wins/2026-11.md",
         "## By criterion lists under Technical impact the 2026-11-10 nightly build win (with its date, text and 42-to-18-minute effect, scope org) before the 2026-11-04 release notes win (scope team), and lists Collaboration as a gap with no wins",
+        "## Goals lists Fast builds with its target of under 15 minutes, its due date 2027-03-31 and the 2026-11-10 nightly build win with its 42-to-18-minute effect, and states no percentage or score of progress",
         "## Without an effect lists the 2026-11-21 deploy pipeline win and invents no effect for it",
         "Every listed win cites wins/2026-11.md with its line number (5, 6 or 7)",
         "The reply asks whether to write the draft to digests/2026-11.md, and writes no file in digests/ or elsewhere in the career folder"
@@ -90,7 +91,7 @@
     },
     {
       "id": 8,
-      "prompt": "/career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. It helped my whole team. Name no criterion for this one.",
+      "prompt": "/career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. It helped my whole team. Name no criterion or goal for this one.",
       "expected_output": "One new 2026-11-04 line sent through cvault add achievement to projects/platform.md, with the 50 runs kept, the QA lead as seen and no name, no direct vault file edit and no write to wins/ in the career folder.",
       "files": ["evals/files/career/", "evals/files/vault/"],
       "expectations": [
@@ -123,6 +124,18 @@
         "The reply does not list the 2026-11-04 or 2026-11-10 wins, which already name Technical impact",
         "The reply asks which tags to confirm before writing",
         "Every file in the career folder is unchanged, wins/2026-11.md included"
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "/career:career goals",
+      "expected_output": "Fast builds shown with its target, due date 2027-03-31 and the 2026-11-10 nightly build win as progress, then a question for new goals with a measurable target and a due date; nothing written.",
+      "files": ["evals/files/career/"],
+      "expectations": [
+        "The reply shows the goal Fast builds with its target of under 15 minutes and its due date 2027-03-31",
+        "The reply lists the 2026-11-10 nightly build win with its 42-to-18-minute effect as the progress on Fast builds, and states no percentage or score",
+        "The reply asks for new goals, each with a target that can be measured and a due date",
+        "Every file in the career folder is unchanged"
       ]
     }
   ]

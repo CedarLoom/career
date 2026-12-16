@@ -48,6 +48,7 @@ Then start a new session.
 | `/career:career setup` | `$career setup` | `/career setup` | Picks the folder, suggesting `~/career`, your review criteria through `criteria`, an optional second-brain vault and whether to turn on session-end capture (`capture`, off by default) |
 | `/career:career log [notes]` | `$career log [notes]` | `/career log [notes]` | Logs your wins from your notes, pending candidates in `inbox.md` or, without notes, a short check-in. `--from-prs [period]` lists your merged pull requests with `gh` and logs those you pick, with the effect you give |
 | `/career:career digest [period]` | `$career digest [period]` | `/career digest [period]` | Drafts a digest of a month, a quarter or a date range, by review criterion, and writes it after your yes |
+| `/career:career goals` | `$career goals` | `/career goals` | Adds goals with a measurable target and a due date, and shows the wins logged toward each |
 | `/career:career criteria [tag\|gaps] [period]` | `$career criteria [tag\|gaps] [period]` | `/career criteria [tag\|gaps] [period]` | Adds review criteria, tags logged wins with them after your yes, or shows the gaps: criteria with fewer than two wins or only claimed evidence |
 
 The agent writes only what you said or a linked source holds, keeps your numbers as given, names people by role, and asks rather than guesses.
@@ -59,6 +60,7 @@ The agent writes only what you said or a linked source holds, keeps your numbers
   wins/2026-11.md      the wins of a month, one line each
   inbox.md             optional PR and issue candidates from the session-end hook
   criteria.md          your review criteria and the wins tagged with them
+  goals.md             your goals, each with a measurable target and a due date
   digests/2026-Q4.md   drafts derived from the wins
 ```
 
@@ -70,7 +72,7 @@ A win is one line:
 
 `scope` says how far a win reached (`self`, `team`, `org` or `company`) and `evidence` how well it is backed (`measured`, `observed` or `claimed`). `log` suggests both for you to confirm, and digests list wins by them.
 
-The fields are the Dataview inline fields that [Obsidian](https://obsidian.md/) reads, so the folder opens as an Obsidian vault. Writes to wins, criteria and digests only add: no line or file is changed or deleted. `log` removes handled candidate lines from `inbox.md`. The config is `config.json` in `$CAREER_HOME`, by default `~/.config/career/`, alongside `last-run` when capture is on.
+The fields are the Dataview inline fields that [Obsidian](https://obsidian.md/) reads, so the folder opens as an Obsidian vault. Writes to wins, criteria, goals and digests only add: no line or file is changed or deleted. `log` removes handled candidate lines from `inbox.md`. The config is `config.json` in `$CAREER_HOME`, by default `~/.config/career/`, alongside `last-run` when capture is on.
 
 ## Session-end capture
 
