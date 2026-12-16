@@ -1,0 +1,19 @@
+# Changelog
+
+## 0.1.0 (2026-12-16)
+
+
+### Features
+
+* **hooks:** add session-end candidate capture hook ([#9](https://github.com/CedarLoom/career/issues/9)) ([be02e56](https://github.com/CedarLoom/career/commit/be02e56aa88d8188d7c30b4887aaeba01071fa96))
+* the career plugin: wins and digests as plain Markdown in a folder you pick ([#1](https://github.com/CedarLoom/career/issues/1)) ([0092264](https://github.com/CedarLoom/career/commit/0092264b491d8f4fe8bd0a63eed42f96f1b4465d))
+
+
+### Bug fixes
+
+* **skills:** career writes wins with sb add achievement ([#4](https://github.com/CedarLoom/career/issues/4)) ([c64ae66](https://github.com/CedarLoom/career/commit/c64ae665c57691572323c748a790682b6f721687))
+
+
+### Documentation
+
+* **readme:** add Acknowledgements section ([#6](https://github.com/CedarLoom/career/issues/6)) ([4bd5936](https://github.com/CedarLoom/career/commit/4bd593601b9394893409250908a42beddf09fdb9))
