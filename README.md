@@ -74,6 +74,12 @@ The fields are the Dataview inline fields that [Obsidian](https://obsidian.md/) 
 - Codex: in `~/.codex/config.toml`, set `enabled = false` under `[plugins."career@career"]`.
 - Copilot CLI: `copilot plugin disable career`.
 
+## Acknowledgements
+
+- [Agent Skills specification](https://agentskills.io/specification): its open skill directory and front matter specification is the format career's skills follow.
+
+Full list: [Acknowledgements on the CedarLoom site](https://cedarloom.github.io/#acknowledgements).
+
 ## License
 
 [MIT](LICENSE)
