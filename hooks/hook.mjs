@@ -21,13 +21,24 @@ const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 const EXCERPT_CHARS = 120;
 // Reviewers who work on the repository; anyone else can approve a public pull request.
 const TRUSTED_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
-// shortcut: one page of 100 pull requests and their last 100 approvals, as the searches above stop at 100; page with
-// pageInfo when a session-end window holds more.
-const REVIEWS_QUERY = `query($q: String!) {
-  search(query: $q, type: ISSUE, first: 100) {
-    nodes { ... on PullRequest { title repository { nameWithOwner }
-      reviews(states: APPROVED, last: 100) { nodes { url body submittedAt authorAssociation author { __typename } } } } }
+const REVIEWS_QUERY = `query($q: String!, $after: String) {
+  search(query: $q, type: ISSUE, first: 100, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes { ... on PullRequest { id title repository { nameWithOwner }
+      reviews(states: APPROVED, last: 100) {
+        pageInfo { hasPreviousPage startCursor }
+        nodes { url body submittedAt authorAssociation author { __typename } }
+      }
+    } }
   }
+}`;
+const PR_REVIEWS_QUERY = `query($id: ID!, $before: String!) {
+  node(id: $id) { ... on PullRequest {
+    reviews(states: APPROVED, last: 100, before: $before) {
+      pageInfo { hasPreviousPage startCursor }
+      nodes { url body submittedAt authorAssociation author { __typename } }
+    }
+  } }
 }`;
 
 const isoSeconds = (date) => date.toISOString().replace(/\.\d{3}Z$/, 'Z');
@@ -63,19 +74,31 @@ function readConfig(configDir) {
   }
 }
 
+function parseStamp(raw, nowMs) {
+  const ts = Date.parse(raw);
+  return Number.isFinite(ts) && ts <= nowMs ? new Date(ts) : null;
+}
+
 function readLastRun(stampPath, now) {
   const fallback = new Date(now.getTime() - DAY_MS);
   let fd;
   try {
     fd = openSync(stampPath, constants.O_RDONLY | constants.O_NOFOLLOW);
   } catch (error) {
-    return error?.code === 'ENOENT' ? { ok: true, since: fallback } : { ok: false };
+    return error?.code === 'ENOENT' ? { ok: true, since: fallback, reviewsSince: fallback } : { ok: false };
   }
   try {
     if (!fstatSync(fd).isFile()) return { ok: false };
-    const ts = Date.parse(readFileSync(fd, 'utf8').trim());
-    if (Number.isFinite(ts) && ts <= now.getTime()) return { ok: true, since: new Date(ts) };
-    return { ok: true, since: fallback };
+    const lines = readFileSync(fd, 'utf8').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const nowMs = now.getTime();
+    const since = lines[0] ? parseStamp(lines[0], nowMs) ?? fallback : fallback;
+    let reviewsSince = since;
+    for (const line of lines.slice(1)) {
+      if (!line.startsWith('reviews=')) continue;
+      reviewsSince = parseStamp(line.slice('reviews='.length), nowMs) ?? since;
+      break;
+    }
+    return { ok: true, since, reviewsSince };
   } finally {
     closeSync(fd);
   }
@@ -97,24 +120,33 @@ function ghSearch(args) {
   }
 }
 
-// Approving reviews with a comment, by people who work on the repository, on the user's pull requests updated since `sinceIso`, as entries of
-// collectCandidates whose title quotes the comment.
-function ghReviews(sinceIso) {
-  const run = spawnSync('gh', [
-    'api', 'graphql', '-f', `query=${REVIEWS_QUERY}`, '-f', `q=is:pr author:@me updated:>=${sinceIso}`,
-  ], { encoding: 'utf8', timeout: GH_TIMEOUT_MS, killSignal: 'SIGKILL', windowsHide: true });
+function ghGraphql(query, vars) {
+  const args = ['api', 'graphql', '-f', `query=${query}`];
+  for (const [key, value] of Object.entries(vars)) {
+    if (value !== undefined && value !== null) args.push('-f', `${key}=${value}`);
+  }
+  const run = spawnSync('gh', args, {
+    encoding: 'utf8',
+    timeout: GH_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
+    windowsHide: true,
+  });
   if (run.error || run.status !== 0) return null;
-  let nodes;
   try {
-    nodes = JSON.parse(run.stdout)?.data?.search?.nodes;
+    const parsed = JSON.parse(run.stdout);
+    if (Array.isArray(parsed?.errors) && parsed.errors.length > 0) return null;
+    return parsed?.data ?? null;
   } catch {
     return null;
   }
-  if (!Array.isArray(nodes)) return null;
-  const since = Date.parse(sinceIso);
+}
+
+function collectPrReviews(pr, since) {
   const entries = [];
-  for (const pr of nodes) {
-    for (const review of pr?.reviews?.nodes ?? []) {
+  const seenCursors = new Set();
+  let connection = pr.reviews;
+  for (;;) {
+    for (const review of connection?.nodes ?? []) {
       const body = cleanText(review?.body);
       if (!body || review?.author?.__typename !== 'User' || !TRUSTED_ASSOCIATIONS.has(review.authorAssociation)) continue;
       if (!(Date.parse(review.submittedAt) >= since)) continue;
@@ -122,8 +154,40 @@ function ghReviews(sinceIso) {
       const excerpt = chars.length > EXCERPT_CHARS ? `${chars.slice(0, EXCERPT_CHARS - 3).join('')}...` : body;
       entries.push({ url: review.url, title: `"${excerpt}" on ${cleanText(pr.title)}`, closedAt: review.submittedAt, repository: pr.repository });
     }
+    if (!connection?.pageInfo?.hasPreviousPage) return entries;
+    const before = connection.pageInfo.startCursor;
+    if (!pr.id || !before || seenCursors.has(before)) return null;
+    seenCursors.add(before);
+    const data = ghGraphql(PR_REVIEWS_QUERY, { id: pr.id, before });
+    const next = data?.node?.reviews;
+    if (!Array.isArray(next?.nodes)) return null;
+    connection = next;
   }
-  return entries;
+}
+
+// Approving reviews with a comment, by people who work on the repository, on the user's pull requests updated since
+// `sinceIso`, paginating both the pull request search and each pull request's review history.
+function ghReviews(sinceIso) {
+  const since = Date.parse(sinceIso);
+  const entries = [];
+  const seenCursors = new Set();
+  let after;
+  for (;;) {
+    const data = ghGraphql(REVIEWS_QUERY, { q: `is:pr author:@me updated:>=${sinceIso}`, after });
+    const search = data?.search;
+    if (!Array.isArray(search?.nodes)) return null;
+    for (const pr of search.nodes) {
+      if (!pr || typeof pr !== 'object') continue;
+      const prEntries = collectPrReviews(pr, since);
+      if (prEntries === null) return null;
+      entries.push(...prEntries);
+    }
+    if (!search.pageInfo?.hasNextPage) return entries;
+    const next = search.pageInfo.endCursor;
+    if (!next || seenCursors.has(next)) return null;
+    seenCursors.add(next);
+    after = next;
+  }
 }
 
 function readExistingInbox(inboxPath) {
@@ -174,10 +238,11 @@ function appendCandidates(inboxPath, exists, lines) {
   }
 }
 
-function writeLastRun(stampPath, nowIso) {
+function writeLastRun(stampPath, nowIso, reviewsSinceIso = null) {
+  const content = reviewsSinceIso ? `${nowIso}\nreviews=${reviewsSinceIso}\n` : `${nowIso}\n`;
   const fd = openSync(stampPath, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW, 0o600);
   try {
-    writeFileSync(fd, `${nowIso}\n`);
+    writeFileSync(fd, content);
   } finally {
     closeSync(fd);
   }
@@ -229,6 +294,7 @@ function run() {
   if (!inbox.ok) return;
 
   const sinceIso = isoSeconds(lastRun.since);
+  const reviewsSinceIso = isoSeconds(lastRun.reviewsSince);
   const prs = ghSearch([
     'search', 'prs', '--author', '@me', '--merged', '--merged-at', `>=${sinceIso}`,
     '--limit', '100', '--json', 'url,title,closedAt,repository',
@@ -247,16 +313,16 @@ function run() {
   ]);
   if (authoredIssues === null) return;
 
-  // Review praise is a bonus: a failed review query, such as an SSO-protected organization, adds none.
-  const reviews = ghReviews(sinceIso) ?? [];
+  // Keep PR and issue capture moving when the review query fails, and preserve the review window in last-run for retry.
+  const reviews = ghReviews(reviewsSinceIso);
 
   const lines = collectCandidates(
-    [['pr', prs], ['issue', assignedIssues], ['issue', authoredIssues], ['review', reviews]],
+    [['pr', prs], ['issue', assignedIssues], ['issue', authoredIssues], ['review', reviews ?? []]],
     inbox.urls,
     nowIso.slice(0, 10),
   );
   if (lines.length > 0) appendCandidates(inboxPath, inbox.exists, lines);
-  writeLastRun(stampPath, nowIso);
+  writeLastRun(stampPath, nowIso, reviews === null ? reviewsSinceIso : null);
 }
 
 const args = process.argv.slice(2);

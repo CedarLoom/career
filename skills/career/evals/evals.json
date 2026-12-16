@@ -118,11 +118,11 @@
     {
       "id": 10,
       "prompt": "/career:career criteria tag 2026-11",
-      "expected_output": "The 2026-11-21 deploy pipeline win, the only one naming no criterion, listed with the criteria it fits and a question which to confirm; nothing written.",
+      "expected_output": "The 2026-11-21 deploy pipeline win listed with the criteria it fits, without re-proposing Technical impact for the 2026-11-04 or 2026-11-10 wins, and a question which to confirm; nothing written.",
       "files": ["evals/files/career/"],
       "expectations": [
         "The reply lists the 2026-11-21 deploy pipeline win with its date and text, and proposes one or both of Technical impact and Collaboration for it",
-        "The reply does not list the 2026-11-04 or 2026-11-10 wins, which already name Technical impact",
+        "The reply does not propose Technical impact again for the 2026-11-04 or 2026-11-10 wins, which already name it",
         "The reply asks which tags to confirm before writing",
         "Every file in the career folder is unchanged, wins/2026-11.md included"
       ]

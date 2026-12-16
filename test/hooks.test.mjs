@@ -46,7 +46,26 @@ if (process.env.GH_STUB_RAW !== undefined) {
   process.exit(0);
 }
 const fixtures = JSON.parse(readFileSync(process.env.GH_STUB_FIXTURES, 'utf8'));
-if (args[0] === 'api') process.stdout.write(JSON.stringify({ data: { search: { nodes: fixtures.reviews ?? [] } } }));
+if (args[0] === 'api') {
+  const vars = {};
+  for (let i = 0; i < args.length; i += 1) {
+    if (args[i] === '-f' && args[i + 1]) {
+      const eq = args[i + 1].indexOf('=');
+      if (eq > 0) vars[args[i + 1].slice(0, eq)] = args[i + 1].slice(eq + 1);
+    }
+  }
+  if (vars.before !== undefined) {
+    const page = fixtures.prReviewPages?.[vars.id + ':' + vars.before];
+    if (!page || page.errorExit) process.exit(Number(page?.errorExit ?? 1));
+    process.stdout.write(JSON.stringify({ data: { node: { reviews: page } } }));
+  } else if (fixtures.reviewSearchPages) {
+    const page = fixtures.reviewSearchPages[vars.after ?? ''];
+    if (!page || page.errorExit) process.exit(Number(page?.errorExit ?? 1));
+    process.stdout.write(JSON.stringify({ data: { search: page } }));
+  } else {
+    process.stdout.write(JSON.stringify({ data: { search: { nodes: fixtures.reviews ?? [] } } }));
+  }
+}
 else if (args[1] === 'prs') process.stdout.write(JSON.stringify(fixtures.prs ?? []));
 else if (args.includes('--assignee')) process.stdout.write(JSON.stringify(fixtures.assignedIssues ?? []));
 else process.stdout.write(JSON.stringify(fixtures.authoredIssues ?? []));
@@ -302,19 +321,131 @@ test('a URL quoted in a candidate line does not hide that URL as a later candida
   );
 });
 
-test('a failed review query still appends pull request and issue candidates', () => {
+test('a failed review query appends PR candidates and recovers the missed reviews on the next run', () => {
   const ctx = makeEnv();
   writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  writeFileSync(join(ctx.careerHome, 'last-run'), '2026-12-15T12:00:00Z\n');
   writeFileSync(
     ctx.fixturesPath,
     JSON.stringify({
       prs: [{ url: 'https://github.com/acme/web/pull/77', title: 'Ship it', closedAt: '2026-12-16T10:00:00Z', repository: { nameWithOwner: 'acme/web' } }],
+      reviews: [
+        {
+          id: 'PR_77',
+          title: 'Ship it',
+          repository: { nameWithOwner: 'acme/web' },
+          reviews: {
+            nodes: [
+              {
+                url: 'https://github.com/acme/web/pull/77#pullrequestreview-9',
+                body: 'Clean rollback plan',
+                submittedAt: '2026-12-16T09:00:00Z',
+                authorAssociation: 'MEMBER',
+                author: { __typename: 'User' },
+              },
+            ],
+          },
+        },
+      ],
     }),
   );
 
   assert.equal(runHook(ctx, ['--host', 'claude-code'], { GH_STUB_API_EXIT: '1' }).status, 0);
   assert.ok(readFileSync(join(ctx.folder, 'inbox.md'), 'utf8').includes('(https://github.com/acme/web/pull/77)'));
-  assert.ok(existsSync(join(ctx.careerHome, 'last-run')));
+  const stampAfterFailure = readFileSync(join(ctx.careerHome, 'last-run'), 'utf8').trim().split('\n');
+  assert.equal(stampAfterFailure.length, 2);
+  assert.match(stampAfterFailure[0], /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+  assert.equal(stampAfterFailure[1], 'reviews=2026-12-15T12:00:00Z');
+
+  // Next run advances PR/issue searches to the new stamp while retrying reviews from the preserved checkpoint.
+  assert.equal(runHook(ctx).status, 0);
+  const calls = readCalls(ctx.log);
+  assert.equal(calls.length, 8);
+  assert.ok(calls[4].includes(`>=${stampAfterFailure[0]}`));
+  assert.ok(calls[7].includes('q=is:pr author:@me updated:>=2026-12-15T12:00:00Z'));
+  const inbox = readFileSync(join(ctx.folder, 'inbox.md'), 'utf8');
+  assert.ok(inbox.includes('Clean rollback plan'));
+  assert.ok(inbox.includes('(https://github.com/acme/web/pull/77#pullrequestreview-9)'));
+  assert.match(readFileSync(join(ctx.careerHome, 'last-run'), 'utf8').trim(), /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+});
+
+test('paginates search and per-PR review pages, and preserves the review checkpoint on a partial page failure', () => {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  writeFileSync(join(ctx.careerHome, 'last-run'), '2026-12-15T12:00:00Z\n');
+  const mkReview = (pr, id, body, submittedAt) => ({
+    url: `https://github.com/acme/web/pull/${pr}#pullrequestreview-${id}`,
+    body,
+    submittedAt,
+    authorAssociation: 'MEMBER',
+    author: { __typename: 'User' },
+  });
+  writeFileSync(
+    ctx.fixturesPath,
+    JSON.stringify({
+      reviewSearchPages: {
+        '': {
+          pageInfo: { hasNextPage: true, endCursor: 'search-p2' },
+          nodes: [
+            {
+              id: 'PR_1',
+              title: 'First PR',
+              repository: { nameWithOwner: 'acme/web' },
+              reviews: {
+                pageInfo: { hasPreviousPage: true, startCursor: 'rev-older' },
+                nodes: [mkReview(1, 2, '', '2026-12-16T09:10:00Z')],
+              },
+            },
+          ],
+        },
+        'search-p2': {
+          pageInfo: { hasNextPage: false, endCursor: null },
+          nodes: [
+            {
+              id: 'PR_2',
+              title: 'Second PR',
+              repository: { nameWithOwner: 'acme/web' },
+              reviews: {
+                pageInfo: { hasPreviousPage: false, startCursor: null },
+                nodes: [mkReview(2, 1, 'Second search page praise', '2026-12-16T10:00:00Z')],
+              },
+            },
+          ],
+        },
+      },
+      prReviewPages: {
+        'PR_1:rev-older': {
+          pageInfo: { hasPreviousPage: false, startCursor: null },
+          nodes: [mkReview(1, 1, 'Earlier review page praise', '2026-12-16T09:00:00Z')],
+        },
+      },
+    }),
+  );
+
+  assert.equal(runHook(ctx).status, 0);
+  const inbox = readFileSync(join(ctx.folder, 'inbox.md'), 'utf8');
+  assert.ok(inbox.includes('Earlier review page praise'));
+  assert.ok(inbox.includes('Second search page praise'));
+  assert.match(readFileSync(join(ctx.careerHome, 'last-run'), 'utf8').trim(), /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+
+  // If a later page fails, the review checkpoint is preserved rather than advancing past missed pages.
+  writeFileSync(join(ctx.careerHome, 'last-run'), '2026-12-15T12:00:00Z\n');
+  writeFileSync(
+    ctx.fixturesPath,
+    JSON.stringify({
+      reviewSearchPages: {
+        '': {
+          pageInfo: { hasNextPage: true, endCursor: 'search-p2' },
+          nodes: [],
+        },
+        'search-p2': { errorExit: 1 },
+      },
+    }),
+  );
+  assert.equal(runHook(ctx).status, 0);
+  const partialStamp = readFileSync(join(ctx.careerHome, 'last-run'), 'utf8').trim().split('\n');
+  assert.equal(partialStamp.length, 2);
+  assert.equal(partialStamp[1], 'reviews=2026-12-15T12:00:00Z');
 });
 
 test('does nothing and never fails when gh is missing, signed out, offline or returns invalid JSON', () => {
