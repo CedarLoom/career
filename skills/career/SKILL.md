@@ -45,8 +45,8 @@ Writes to wins, criteria and digests are additive: add lines and files, and chan
 
 With `vault` set to `"second-brain"`, wins go into the vault instead of `wins/`:
 
-1. Run `cvault ensure`. It prints the vault path. On an error, show the message and stop. When the shell finds no `cvault`, stop and tell the user to install it with `npm install --global @cedarloom/vault` (Node.js 26 or later), or to run `setup` again to write to the folder; install nothing yourself.
-2. Read `schema.json` in the vault. When its `kinds` declare no `achievement`, stop and tell the user the vault's schema declares no achievement kind, so career cannot write wins there.
+1. Run `cvault ensure`. It prints the vault path. On an error, show the message and stop, and tell the user that `setup` can switch back to the folder. When the shell finds no `cvault`, stop and tell the user to install it with `npm install --global @cedarloom/vault` (Node.js 26 or later), or to run `setup` again to write to the folder; install nothing yourself.
+2. Read `schema.json` in the vault. When it is missing or unreadable, or its `kinds` declare no `achievement`, stop and tell the user the vault's schema declares no achievement kind, so career cannot write wins there.
 3. Read the vault's `rules.md` and keep to it: a win it keeps out gets no line.
 4. Write each win with `cvault add achievement`, read existing wins with `cvault search --kind achievement`, and take the criteria from `goals.md` under `### Criteria` of `## Review criteria`. Write nothing into the vault with a file tool or a script of your own.
 

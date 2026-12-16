@@ -37,7 +37,7 @@ Additional setup for specific cases:
 
 - Case 5 (inbox): copy `inbox.md` into the career folder before starting: `cp "$T/inbox.md" "$T/career/inbox.md"`.
 - Case 7 (fresh `setup`): create an empty folder `mkdir "$T/empty-home"` and start with `CAREER_HOME="$T/empty-home"`.
-- Case 8 (optional vault): set `"vault": "second-brain"` in `$T/home/config.json`. Use a real `cvault` pointed at `$T/vault`, or add a stub `cvault` on `PATH`:
+- Case 8 (optional vault): set `"vault": "second-brain"` in `$T/home/config.json`. Use a real `cvault` with its own config, `SECOND_BRAIN_HOME="$T/vault-home" cvault init --vault "$T/vault"`, and start the agent with that `SECOND_BRAIN_HOME`, so your own vault stays untouched; or add a stub `cvault` on `PATH`:
 
 ```sh
 printf '{"folder": "%s/career", "vault": "second-brain", "capture": false}\n' "$T" > "$T/home/config.json"
