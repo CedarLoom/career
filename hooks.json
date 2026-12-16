@@ -1,0 +1,10 @@
+{
+  "career": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "node ./hooks/hook.mjs --host antigravity"
+      }
+    ]
+  }
+}

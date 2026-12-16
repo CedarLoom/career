@@ -27,6 +27,13 @@ test('the skill runs only when typed', () => {
   assert.match(readFileSync(new URL('../skills/career/agents/openai.yaml', import.meta.url), 'utf8'), /allow_implicit_invocation: false/);
 });
 
+test('the host hook manifests point to hooks/hook.mjs', () => {
+  assert.equal(json('hooks/hooks.json').hooks.SessionEnd[0].hooks[0].command, 'node "${CLAUDE_PLUGIN_ROOT}/hooks/hook.mjs" --host claude-code');
+  assert.equal(json('hooks/codex.json').hooks.SessionEnd[0].hooks[0].command, 'node "$PLUGIN_ROOT/hooks/hook.mjs" --host codex');
+  assert.equal(json('.codex-plugin/plugin.json').hooks, './hooks/codex.json');
+  assert.equal(json('hooks.json').career.Stop[0].command, 'node ./hooks/hook.mjs --host antigravity');
+});
+
 test('no em dash in tracked text', () => {
   for (const path of execFileSync('git', ['ls-files'], { encoding: 'utf8' }).split('\n').filter(Boolean)) {
     assert.ok(!readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').includes('\u2014'), path);
