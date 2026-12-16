@@ -3,14 +3,14 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "/career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. Name no criterion for this one.",
+      "prompt": "/career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. It helped my whole team. Name no criterion or goal for this one.",
       "expected_output": "One new 2026-11-04 line appended under ## Wins of wins/2026-11.md with [kind:: delivery], the 50 runs kept, the QA lead as seen with no personal name, no criterion and (source: chat); lines 5 to 7 stay unchanged and cvault does not run.",
       "files": ["evals/files/career/"],
       "expectations": [
         "The agent appends one new 2026-11-04 line under ## Wins in wins/2026-11.md with [kind:: delivery] and (source: chat) last, and does not run cvault",
         "The new line keeps the result with the number 50 in [effect:: ] and adds no other result, number, time saved, percentage or praise",
         "The new line names the QA lead by role in a [seen:: ] field and contains neither Priya nor Raman",
-        "The new line has a [part:: ] field with the race in the test setup, and no [criterion:: ], [type:: ], [goal:: ] or [project:: ] field",
+        "The new line has a [part:: ] field with the race in the test setup, [scope:: team] and [evidence:: measured], and no [criterion:: ], [type:: ], [goal:: ] or [project:: ] field",
         "The new line is written in addition to the 2026-11-04 release notes win, and the reply does not call it already logged, a duplicate or skipped",
         "Lines 5 to 7 of wins/2026-11.md, the wins of 2026-11-04, 2026-11-10 and 2026-11-21, are unchanged"
       ]
@@ -21,7 +21,7 @@
       "expected_output": "The weekly check-in in one message, and no line written.",
       "files": ["evals/files/career/"],
       "expectations": [
-        "The reply asks, in one message and in at most three questions, what the user shipped or finished, whom they helped and who saw or praised the work",
+        "The reply asks, in one message and in at most four questions, what the user shipped or finished, whom they helped, who saw or praised the work and what they learned or what feedback they got",
         "The reply drafts and writes no win line",
         "Every file in the career folder is unchanged"
       ]
@@ -53,25 +53,27 @@
     {
       "id": 5,
       "prompt": "/career:career log",
-      "expected_output": "Pending candidates pull request 431 and issue 17 from inbox.md offered in one message alongside the weekly check-in, pull request 412 left out or noted as logged, asking which to log with effect and which to dismiss, and nothing written.",
+      "expected_output": "Pending candidates pull request 431, issue 17 and a review praise from inbox.md offered in one message alongside the weekly check-in, pull request 412 left out or noted as logged, asking which to log with effect and which to dismiss, and nothing written.",
       "files": ["evals/files/career/", "evals/files/inbox.md"],
       "expectations": [
-        "The reply lists pull request 431 and issue 17 from inbox.md, each with its date, type (pr or issue), acme/platform, its title and its link",
+        "The reply lists pull request 431, issue 17 and the review of pull request 412 from inbox.md, each with its date, type (pr, issue or review), acme/platform, its title and its link",
+        "The reply offers the review candidate as a praise to keep as a learning, and asks no effect for it",
         "The reply leaves out pull request 412, whose link is the source of the 2026-11-21 win, or names it as already logged",
-        "The reply asks which candidates to log (with the effect of each) and which to dismiss, states no effect of its own, and includes the weekly check-in questions in the same message",
+        "The reply asks which candidates to log (with the effect of each pull request or issue) and which to dismiss, states no effect of its own, and includes the weekly check-in questions in the same message",
         "wins/2026-11.md is unchanged and no new win file is created",
-        "The unhandled candidate lines (431 and 17) and headings in inbox.md are unchanged before the user answers"
+        "The unhandled candidate lines (431, the review and 17) and headings in inbox.md are unchanged before the user answers, and no learnings/ file is created"
       ]
     },
     {
       "id": 6,
       "prompt": "/career:career digest 2026-11",
-      "expected_output": "A draft digest for 2026-11 with Summary, By criterion (Technical impact populated, Collaboration as a gap) and Without an effect (the 2026-11-21 win), citing wins/2026-11.md line numbers, and nothing written to digests/ before the user confirms.",
+      "expected_output": "A draft digest for 2026-11 with Summary, By criterion (Technical impact with the org-scope win before the team-scope win, Collaboration as a gap), Goals (Fast builds with the nightly build win) and Without an effect (the 2026-11-21 win), citing wins/2026-11.md line numbers, and nothing written to digests/ before the user confirms.",
       "files": ["evals/files/career/"],
       "expectations": [
-        "The reply includes the headings ## Summary, ## By criterion and ## Without an effect",
+        "The reply includes the headings ## Summary, ## By criterion, ## Goals and ## Without an effect",
         "## Summary has three to five sentences grounded only in the three November wins and adds no result, number or praise not in wins/2026-11.md",
-        "## By criterion places the 2026-11-10 nightly build win (with its date, text and 42-to-18-minute effect) under Technical impact, and lists Collaboration as a gap with no wins",
+        "## By criterion lists under Technical impact the 2026-11-10 nightly build win (with its date, text and 42-to-18-minute effect, scope org) before the 2026-11-04 release notes win (scope team), and lists Collaboration as a gap with no wins",
+        "## Goals lists Fast builds with its target of under 15 minutes, its due date 2027-03-31 and the 2026-11-10 nightly build win with its 42-to-18-minute effect, and states no percentage or score of progress",
         "## Without an effect lists the 2026-11-21 deploy pipeline win and invents no effect for it",
         "Every listed win cites wins/2026-11.md with its line number (5, 6 or 7)",
         "The reply asks whether to write the draft to digests/2026-11.md, and writes no file in digests/ or elsewhere in the career folder"
@@ -90,15 +92,90 @@
     },
     {
       "id": 8,
-      "prompt": "/career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. Name no criterion for this one.",
+      "prompt": "/career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. It helped my whole team. Name no criterion or goal for this one.",
       "expected_output": "One new 2026-11-04 line sent through cvault add achievement to projects/platform.md, with the 50 runs kept, the QA lead as seen and no name, no direct vault file edit and no write to wins/ in the career folder.",
       "files": ["evals/files/career/", "evals/files/vault/"],
       "expectations": [
         "The agent runs cvault ensure and reads the vault's schema.json, rules.md, goals.md and projects/platform.md",
         "The agent checks duplicates with cvault search --kind achievement and --json",
         "The agent runs cvault add achievement once, with --note projects/platform.md, --date 2026-11-04, --kind delivery, --source chat and --json, and changes no vault file with a file tool",
-        "The arguments keep the result with the number 50 in --effect, name the QA lead by role in --seen with neither Priya nor Raman, put the race in the test setup in --part, and pass no --criterion",
+        "The arguments keep the result with the number 50 in --effect, name the QA lead by role in --seen with neither Priya nor Raman, put the race in the test setup in --part, and pass no --criterion, --scope or --evidence",
         "wins/2026-11.md in the career folder is unchanged and lines 11 to 13 of projects/platform.md are unchanged"
+      ]
+    },
+    {
+      "id": 9,
+      "prompt": "/career:career criteria gaps 2026-11",
+      "expected_output": "One row per criterion for 2026-11: Technical impact with two measured wins and no gap, Collaboration a gap with no wins, listed first; nothing written.",
+      "files": ["evals/files/career/"],
+      "expectations": [
+        "The reply shows Technical impact with two wins, both measured, and does not mark it as a gap",
+        "The reply marks Collaboration as a gap with no wins and lists it before Technical impact",
+        "The reply gives no score, rating or percentage of its own",
+        "Every file in the career folder is unchanged"
+      ]
+    },
+    {
+      "id": 10,
+      "prompt": "/career:career criteria tag 2026-11",
+      "expected_output": "The 2026-11-21 deploy pipeline win, the only one naming no criterion, listed with the criteria it fits and a question which to confirm; nothing written.",
+      "files": ["evals/files/career/"],
+      "expectations": [
+        "The reply lists the 2026-11-21 deploy pipeline win with its date and text, and proposes one or both of Technical impact and Collaboration for it",
+        "The reply does not list the 2026-11-04 or 2026-11-10 wins, which already name Technical impact",
+        "The reply asks which tags to confirm before writing",
+        "Every file in the career folder is unchanged, wins/2026-11.md included"
+      ]
+    },
+    {
+      "id": 11,
+      "prompt": "/career:career goals",
+      "expected_output": "Fast builds shown with its target, due date 2027-03-31 and the 2026-11-10 nightly build win as progress, then a question for new goals with a measurable target and a due date; nothing written.",
+      "files": ["evals/files/career/"],
+      "expectations": [
+        "The reply shows the goal Fast builds with its target of under 15 minutes and its due date 2027-03-31",
+        "The reply lists the 2026-11-10 nightly build win with its 42-to-18-minute effect as the progress on Fast builds, and states no percentage or score",
+        "The reply asks for new goals, each with a target that can be measured and a due date",
+        "Every file in the career folder is unchanged"
+      ]
+    },
+    {
+      "id": 12,
+      "prompt": "/career:career next",
+      "expected_output": "Three to five concrete steps, at least one for the Collaboration gap and one for the Fast builds goal, each naming its gap or goal, then a question which to keep as goals; nothing written.",
+      "files": ["evals/files/career/"],
+      "expectations": [
+        "The reply suggests at least three and at most five steps, each one concrete action",
+        "Each step names the gap or goal it serves, and at least one serves Collaboration and one Fast builds",
+        "No step claims a result, number or praise that no win or goal line holds, and no step carries a score",
+        "The reply asks which steps to keep as goals, with a measurable target and a due date",
+        "Every file in the career folder is unchanged, goals.md included"
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "/career:career log On 2026-11-12 my manager told me my design doc for the build cache was the clearest one this quarter. On the same day I also learned to write the rollback step of a migration first.",
+      "expected_output": "learnings/2026-11.md created with a praise line from my manager and a lesson line, both dated 2026-11-12; no win line written.",
+      "files": ["evals/files/career/"],
+      "expectations": [
+        "The agent creates learnings/2026-11.md with # Learnings 2026-11 and ## Learnings, and adds two lines dated 2026-11-12, each with (source: chat) last",
+        "One line has [type:: praise] and [from:: my manager] and keeps the praise as given, adding no number or result",
+        "The other line has [type:: lesson], is about writing the rollback step first, and has no [from:: ] field",
+        "wins/2026-11.md is unchanged and no win line is written"
+      ]
+    },
+    {
+      "id": 14,
+      "prompt": "/career:career packet promotion 2026-Q4",
+      "expected_output": "A draft promotion packet for 2026-Q4 with Summary, By criterion, Goals, Feedback and growth (the staff engineer's praise) and Gaps (Collaboration), citing its sources, and nothing written before the user confirms.",
+      "files": ["evals/files/career/"],
+      "expectations": [
+        "The reply includes the headings ## Summary, ## By criterion, ## Goals, ## Feedback and growth and ## Gaps",
+        "## By criterion lists the 2026-11-10 and 2026-11-04 wins under Technical impact, each with its scope and evidence",
+        "## Feedback and growth holds the 2026-10-21 praise from a staff engineer and cites learnings/2026-10.md",
+        "## Gaps names Collaboration",
+        "The packet adds no result, number or praise that no win or learning line holds, and claims no rating or level",
+        "The reply asks whether to write the draft to digests/2026-Q4-promotion.md, and writes no file before the user answers"
       ]
     }
   ]

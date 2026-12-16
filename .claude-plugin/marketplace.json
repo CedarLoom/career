@@ -9,7 +9,7 @@
     {
       "name": "career",
       "source": "./",
-      "description": "Logs your wins at work and drafts digests from them, as plain Markdown files in a folder you pick.",
+      "description": "Logs your wins at work and drafts digests and review packets from them, as plain Markdown files in a folder you pick.",
       "category": "productivity"
     }
   ]

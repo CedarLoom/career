@@ -1,8 +1,9 @@
 // SessionEnd hook for Claude Code, Codex and Antigravity:
 // node hooks/hook.mjs --host <claude-code|codex|antigravity>
 // Reads $CAREER_HOME/config.json (default ~/.config/career/config.json). When capture is true, queries gh for the
-// user's merged pull requests and closed issues since $CAREER_HOME/last-run, deduplicates by URL against
-// <folder>/inbox.md, appends candidate lines (never win lines) and updates $CAREER_HOME/last-run.
+// user's merged pull requests, closed issues and approving reviews with a comment on the user's pull requests since
+// $CAREER_HOME/last-run, deduplicates by URL against <folder>/inbox.md, appends candidate lines (never win or learning
+// lines) and updates $CAREER_HOME/last-run.
 // Does nothing when config is missing, capture is not true, gh is missing or signed out, or offline, and never fails
 // the session.
 import { spawnSync } from 'node:child_process';
@@ -14,8 +15,18 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const GH_TIMEOUT_MS = 10_000;
 const INBOX_HEADER = '# Inbox\n\n## Candidates\n\n';
 const URL_PATTERN = /^https?:\/\/[^\s()]+$/;
-const EXISTING_URL_PATTERN = /https?:\/\/[^\s)]+/g;
+// The URL a candidate line ends with; a URL quoted inside a line's text is no candidate.
+const CANDIDATE_URL_PATTERN = /\((https?:\/\/[^\s()]+)\)[ \t\r]*$/gm;
 const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
+const EXCERPT_CHARS = 120;
+// Reviewers who work on the repository; anyone else can approve a public pull request.
+const TRUSTED_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+const REVIEWS_QUERY = `query($q: String!) {
+  search(query: $q, type: ISSUE, first: 100) {
+    nodes { ... on PullRequest { title repository { nameWithOwner }
+      reviews(states: APPROVED, last: 20) { nodes { url body submittedAt authorAssociation author { __typename } } } } }
+  }
+}`;
 
 const isoSeconds = (date) => date.toISOString().replace(/\.\d{3}Z$/, 'Z');
 const cleanText = (value) => (typeof value === 'string' ? value.replace(/[\x00-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').trim() : '');
@@ -84,6 +95,35 @@ function ghSearch(args) {
   }
 }
 
+// Approving reviews with a comment, by people who work on the repository, on the user's pull requests updated since `sinceIso`, as entries of
+// collectCandidates whose title quotes the comment.
+function ghReviews(sinceIso) {
+  const run = spawnSync('gh', [
+    'api', 'graphql', '-f', `query=${REVIEWS_QUERY}`, '-f', `q=is:pr author:@me updated:>=${sinceIso}`,
+  ], { encoding: 'utf8', timeout: GH_TIMEOUT_MS, killSignal: 'SIGKILL', windowsHide: true });
+  if (run.error || run.status !== 0) return null;
+  let nodes;
+  try {
+    nodes = JSON.parse(run.stdout)?.data?.search?.nodes;
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(nodes)) return null;
+  const since = Date.parse(sinceIso);
+  const entries = [];
+  for (const pr of nodes) {
+    for (const review of pr?.reviews?.nodes ?? []) {
+      const body = cleanText(review?.body);
+      if (!body || review?.author?.__typename !== 'User' || !TRUSTED_ASSOCIATIONS.has(review.authorAssociation)) continue;
+      if (!(Date.parse(review.submittedAt) >= since)) continue;
+      const chars = Array.from(body);
+      const excerpt = chars.length > EXCERPT_CHARS ? `${chars.slice(0, EXCERPT_CHARS - 3).join('')}...` : body;
+      entries.push({ url: review.url, title: `"${excerpt}" on ${cleanText(pr.title)}`, closedAt: review.submittedAt, repository: pr.repository });
+    }
+  }
+  return entries;
+}
+
 function readExistingInbox(inboxPath) {
   let fd;
   try {
@@ -94,7 +134,7 @@ function readExistingInbox(inboxPath) {
   try {
     if (!fstatSync(fd).isFile()) return { ok: false };
     const text = readFileSync(fd, 'utf8');
-    return { ok: true, exists: true, urls: new Set(text.match(EXISTING_URL_PATTERN) ?? []) };
+    return { ok: true, exists: true, urls: new Set(Array.from(text.matchAll(CANDIDATE_URL_PATTERN), (match) => match[1])) };
   } finally {
     closeSync(fd);
   }
@@ -203,8 +243,11 @@ function run() {
   ]);
   if (authoredIssues === null) return;
 
+  // Review praise is a bonus: a failed review query, such as an SSO-protected organization, adds none.
+  const reviews = ghReviews(sinceIso) ?? [];
+
   const lines = collectCandidates(
-    [['pr', prs], ['issue', assignedIssues], ['issue', authoredIssues]],
+    [['pr', prs], ['issue', assignedIssues], ['issue', authoredIssues], ['review', reviews]],
     inbox.urls,
     nowIso.slice(0, 10),
   );

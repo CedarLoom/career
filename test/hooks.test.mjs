@@ -1,4 +1,4 @@
-// SessionEnd capture hook: opts in via config, appends candidate lines to inbox.md, never writes win lines,
+// SessionEnd capture hook: opts in via config, appends candidate lines to inbox.md, never writes win or learning lines,
 // deduplicates by URL, tracks last-run in $CAREER_HOME and never fails a session.
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -35,6 +35,7 @@ function makeEnv() {
 import { appendFileSync, readFileSync } from 'node:fs';
 const args = process.argv.slice(2);
 if (process.env.GH_STUB_LOG) appendFileSync(process.env.GH_STUB_LOG, JSON.stringify(args) + '\\n');
+if (args[0] === 'api' && process.env.GH_STUB_API_EXIT) process.exit(Number(process.env.GH_STUB_API_EXIT));
 const exitCode = Number(process.env.GH_STUB_EXIT ?? '0');
 if (exitCode !== 0) {
   process.stderr.write(process.env.GH_STUB_STDERR ?? 'offline\\n');
@@ -45,7 +46,8 @@ if (process.env.GH_STUB_RAW !== undefined) {
   process.exit(0);
 }
 const fixtures = JSON.parse(readFileSync(process.env.GH_STUB_FIXTURES, 'utf8'));
-if (args[1] === 'prs') process.stdout.write(JSON.stringify(fixtures.prs ?? []));
+if (args[0] === 'api') process.stdout.write(JSON.stringify({ data: { search: { nodes: fixtures.reviews ?? [] } } }));
+else if (args[1] === 'prs') process.stdout.write(JSON.stringify(fixtures.prs ?? []));
 else if (args.includes('--assignee')) process.stdout.write(JSON.stringify(fixtures.assignedIssues ?? []));
 else process.stdout.write(JSON.stringify(fixtures.authoredIssues ?? []));
 `,
@@ -210,10 +212,11 @@ test('deduplicates by URL across runs and queries gh since the last-run stamp', 
   assert.equal(res.status, 0, res.stderr);
 
   const calls = readCalls(ctx.log);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 4);
   assert.ok(calls[0].includes('>=2026-12-15T12:00:00Z'));
   assert.ok(calls[1].includes('>=2026-12-15T12:00:00Z'));
   assert.ok(calls[2].includes('>=2026-12-15T12:00:00Z'));
+  assert.ok(calls[3].includes('q=is:pr author:@me updated:>=2026-12-15T12:00:00Z'));
 
   const inbox = readFileSync(join(ctx.folder, 'inbox.md'), 'utf8');
   assert.equal(
@@ -228,6 +231,86 @@ test('deduplicates by URL across runs and queries gh since the last-run stamp', 
       '',
     ].join('\n'),
   );
+});
+
+test('appends approving reviews with a comment by people who work on the repository as review candidates', () => {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  writeFileSync(join(ctx.careerHome, 'last-run'), '2026-12-15T12:00:00Z\n');
+  const review = (id, body, submittedAt, type = 'User', authorAssociation = 'MEMBER') => ({
+    url: `https://github.com/acme/web/pull/42#pullrequestreview-${id}`, body, submittedAt, authorAssociation, author: { __typename: type },
+  });
+  writeFileSync(
+    ctx.fixturesPath,
+    JSON.stringify({
+      reviews: [
+        {
+          title: 'Fix flaky checkout tests',
+          repository: { nameWithOwner: 'acme/web' },
+          reviews: {
+            nodes: [
+              review(1, 'Great catch on the race,\nthank you!', '2026-12-16T09:00:00Z'),
+              review(2, '', '2026-12-16T09:05:00Z'),
+              review(3, 'LGTM from the bot', '2026-12-16T09:10:00Z', 'Bot'),
+              review(4, 'Nice work', '2026-12-14T09:00:00Z'),
+              review(5, 'x'.repeat(130), '2026-12-16T10:00:00Z'),
+              review(6, 'Approved by a stranger', '2026-12-16T10:05:00Z', 'User', 'NONE'),
+            ],
+          },
+        },
+      ],
+    }),
+  );
+
+  assert.equal(runHook(ctx).status, 0);
+  assert.equal(
+    readFileSync(join(ctx.folder, 'inbox.md'), 'utf8'),
+    [
+      '# Inbox',
+      '',
+      '## Candidates',
+      '',
+      '- 2026-12-16 [review] acme/web: "Great catch on the race, thank you!" on Fix flaky checkout tests (https://github.com/acme/web/pull/42#pullrequestreview-1)',
+      `- 2026-12-16 [review] acme/web: "${'x'.repeat(117)}..." on Fix flaky checkout tests (https://github.com/acme/web/pull/42#pullrequestreview-5)`,
+      '',
+    ].join('\n'),
+  );
+});
+
+test('a URL quoted in a candidate line does not hide that URL as a later candidate', () => {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  writeFileSync(
+    join(ctx.folder, 'inbox.md'),
+    '# Inbox\n\n## Candidates\n\n- 2026-12-15 [review] acme/web: "See https://github.com/acme/web/pull/50 next" on Cache (https://github.com/acme/web/pull/42#pullrequestreview-1)\n',
+  );
+  writeFileSync(
+    ctx.fixturesPath,
+    JSON.stringify({
+      prs: [{ url: 'https://github.com/acme/web/pull/50', title: 'Follow-up', closedAt: '2026-12-16T10:00:00Z', repository: { nameWithOwner: 'acme/web' } }],
+    }),
+  );
+
+  assert.equal(runHook(ctx).status, 0);
+  assert.match(
+    readFileSync(join(ctx.folder, 'inbox.md'), 'utf8'),
+    /\n- 2026-12-16 \[pr\] acme\/web: Follow-up \(https:\/\/github\.com\/acme\/web\/pull\/50\)\n$/,
+  );
+});
+
+test('a failed review query still appends pull request and issue candidates', () => {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  writeFileSync(
+    ctx.fixturesPath,
+    JSON.stringify({
+      prs: [{ url: 'https://github.com/acme/web/pull/77', title: 'Ship it', closedAt: '2026-12-16T10:00:00Z', repository: { nameWithOwner: 'acme/web' } }],
+    }),
+  );
+
+  assert.equal(runHook(ctx, ['--host', 'claude-code'], { GH_STUB_API_EXIT: '1' }).status, 0);
+  assert.ok(readFileSync(join(ctx.folder, 'inbox.md'), 'utf8').includes('(https://github.com/acme/web/pull/77)'));
+  assert.ok(existsSync(join(ctx.careerHome, 'last-run')));
 });
 
 test('does nothing and never fails when gh is missing, signed out, offline or returns invalid JSON', () => {
