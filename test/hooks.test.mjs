@@ -1,0 +1,354 @@
+// SessionEnd capture hook: opts in via config, appends candidate lines to inbox.md, never writes win lines,
+// deduplicates by URL, tracks last-run in $CAREER_HOME and never fails a session.
+import { afterEach, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+const hookScript = join(root, 'hooks', 'hook.mjs');
+const readJson = (rel) => JSON.parse(readFileSync(join(root, rel), 'utf8'));
+
+const dirs = [];
+afterEach(() => dirs.splice(0).forEach((dir) => rmSync(dir, { recursive: true, force: true })));
+
+function makeEnv() {
+  const base = mkdtempSync(join(tmpdir(), 'career-hook-'));
+  dirs.push(base);
+  const home = join(base, 'home');
+  const careerHome = join(base, 'config');
+  const folder = join(base, 'career');
+  const bin = join(base, 'bin');
+  const log = join(base, 'gh-calls.jsonl');
+  mkdirSync(home, { recursive: true });
+  mkdirSync(careerHome, { recursive: true });
+  mkdirSync(folder, { recursive: true });
+  mkdirSync(bin, { recursive: true });
+
+  const ghStub = join(bin, 'gh');
+  writeFileSync(
+    ghStub,
+    `#!${process.execPath}
+import { appendFileSync, readFileSync } from 'node:fs';
+const args = process.argv.slice(2);
+if (process.env.GH_STUB_LOG) appendFileSync(process.env.GH_STUB_LOG, JSON.stringify(args) + '\\n');
+const exitCode = Number(process.env.GH_STUB_EXIT ?? '0');
+if (exitCode !== 0) {
+  process.stderr.write(process.env.GH_STUB_STDERR ?? 'offline\\n');
+  process.exit(exitCode);
+}
+if (process.env.GH_STUB_RAW !== undefined) {
+  process.stdout.write(process.env.GH_STUB_RAW);
+  process.exit(0);
+}
+const fixtures = JSON.parse(readFileSync(process.env.GH_STUB_FIXTURES, 'utf8'));
+if (args[1] === 'prs') process.stdout.write(JSON.stringify(fixtures.prs ?? []));
+else if (args.includes('--assignee')) process.stdout.write(JSON.stringify(fixtures.assignedIssues ?? []));
+else process.stdout.write(JSON.stringify(fixtures.authoredIssues ?? []));
+`,
+  );
+  chmodSync(ghStub, 0o755);
+
+  const fixturesPath = join(base, 'fixtures.json');
+  writeFileSync(fixturesPath, JSON.stringify({ prs: [], assignedIssues: [], authoredIssues: [] }));
+
+  return { base, home, careerHome, folder, bin, log, fixturesPath };
+}
+
+function readCalls(logPath) {
+  if (!existsSync(logPath)) return [];
+  return readFileSync(logPath, 'utf8').trim().split('\n').filter(Boolean).map((line) => JSON.parse(line));
+}
+
+function runHook(ctx, args = ['--host', 'claude-code'], extraEnv = {}, stdin = '{}') {
+  return spawnSync(process.execPath, [hookScript, ...args], {
+    env: {
+      PATH: `${ctx.bin}:${process.env.PATH ?? ''}`,
+      HOME: ctx.home,
+      CAREER_HOME: ctx.careerHome,
+      GH_STUB_LOG: ctx.log,
+      GH_STUB_FIXTURES: ctx.fixturesPath,
+      ...extraEnv,
+    },
+    input: stdin,
+    encoding: 'utf8',
+  });
+}
+
+test('does nothing when career config is missing', () => {
+  const ctx = makeEnv();
+  writeFileSync(
+    ctx.fixturesPath,
+    JSON.stringify({
+      prs: [{ url: 'https://github.com/acme/web/pull/1', title: 'Ship checkout', closedAt: '2026-12-16T10:00:00Z', repository: { nameWithOwner: 'acme/web' } }],
+    }),
+  );
+
+  for (const [host, expectedStdout] of [['claude-code', ''], ['codex', ''], ['antigravity', '{"decision":"stop"}']]) {
+    const res = runHook(ctx, ['--host', host]);
+    assert.equal(res.status, 0, `${host}: ${res.stderr}`);
+    assert.equal(res.stdout, expectedStdout, host);
+  }
+  assert.deepEqual(readCalls(ctx.log), []);
+  assert.equal(existsSync(join(ctx.folder, 'inbox.md')), false);
+  assert.equal(existsSync(join(ctx.careerHome, 'last-run')), false);
+});
+
+test('does nothing when capture is false or omitted', () => {
+  const ctx = makeEnv();
+  writeFileSync(
+    ctx.fixturesPath,
+    JSON.stringify({
+      prs: [{ url: 'https://github.com/acme/web/pull/2', title: 'Fix cache', closedAt: '2026-12-16T10:00:00Z', repository: { nameWithOwner: 'acme/web' } }],
+    }),
+  );
+
+  for (const config of [{ folder: ctx.folder }, { folder: ctx.folder, capture: false }]) {
+    writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify(config));
+    const res = runHook(ctx);
+    assert.equal(res.status, 0, res.stderr);
+  }
+  assert.deepEqual(readCalls(ctx.log), []);
+  assert.equal(existsSync(join(ctx.folder, 'inbox.md')), false);
+  assert.equal(existsSync(join(ctx.careerHome, 'last-run')), false);
+});
+
+test('appends PR and issue candidates to inbox.md and never writes a win line', () => {
+  const ctx = makeEnv();
+  mkdirSync(join(ctx.folder, 'wins'), { recursive: true });
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  writeFileSync(
+    ctx.fixturesPath,
+    JSON.stringify({
+      prs: [
+        {
+          url: 'https://github.com/acme/web/pull/42',
+          title: 'Fix flaky checkout tests',
+          closedAt: '2026-12-16T09:30:00Z',
+          repository: { nameWithOwner: 'acme/web' },
+        },
+      ],
+      assignedIssues: [
+        {
+          url: 'https://github.com/acme/api/issues/17',
+          title: 'Clarify timeout error message',
+          closedAt: '2026-12-16T08:15:00Z',
+          repository: { nameWithOwner: 'acme/api' },
+        },
+      ],
+      authoredIssues: [
+        {
+          url: 'https://github.com/acme/api/issues/17',
+          title: 'Clarify timeout error message',
+          closedAt: '2026-12-16T08:15:00Z',
+          repository: { nameWithOwner: 'acme/api' },
+        },
+      ],
+    }),
+  );
+
+  const res = runHook(ctx);
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(res.stdout, '');
+
+  const inbox = readFileSync(join(ctx.folder, 'inbox.md'), 'utf8');
+  assert.equal(
+    inbox,
+    [
+      '# Inbox',
+      '',
+      '## Candidates',
+      '',
+      '- 2026-12-16 [issue] acme/api: Clarify timeout error message (https://github.com/acme/api/issues/17)',
+      '- 2026-12-16 [pr] acme/web: Fix flaky checkout tests (https://github.com/acme/web/pull/42)',
+      '',
+    ].join('\n'),
+  );
+  // Must never write Dataview win-line fields or touch wins/.
+  assert.doesNotMatch(inbox, /\[(?:kind|effect|part|seen|criterion)::/);
+  assert.doesNotMatch(inbox, /\(source:/);
+  assert.deepEqual(readdirSync(join(ctx.folder, 'wins')), []);
+
+  const stamp = readFileSync(join(ctx.careerHome, 'last-run'), 'utf8').trim();
+  assert.match(stamp, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+});
+
+test('deduplicates by URL across runs and queries gh since the last-run stamp', () => {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  writeFileSync(join(ctx.careerHome, 'last-run'), '2026-12-15T12:00:00Z\n');
+  writeFileSync(
+    join(ctx.folder, 'inbox.md'),
+    '# Inbox\n\n## Candidates\n\n- 2026-12-15 [pr] acme/web: Existing PR (https://github.com/acme/web/pull/10)\n',
+  );
+  writeFileSync(
+    ctx.fixturesPath,
+    JSON.stringify({
+      prs: [
+        {
+          url: 'https://github.com/acme/web/pull/10',
+          title: 'Existing PR',
+          closedAt: '2026-12-15T12:00:00Z',
+          repository: { nameWithOwner: 'acme/web' },
+        },
+        {
+          url: 'https://github.com/acme/web/pull/11',
+          title: 'New PR',
+          closedAt: '2026-12-16T11:00:00Z',
+          repository: { nameWithOwner: 'acme/web' },
+        },
+      ],
+      assignedIssues: [],
+      authoredIssues: [],
+    }),
+  );
+
+  const res = runHook(ctx);
+  assert.equal(res.status, 0, res.stderr);
+
+  const calls = readCalls(ctx.log);
+  assert.equal(calls.length, 3);
+  assert.ok(calls[0].includes('>=2026-12-15T12:00:00Z'));
+  assert.ok(calls[1].includes('>=2026-12-15T12:00:00Z'));
+  assert.ok(calls[2].includes('>=2026-12-15T12:00:00Z'));
+
+  const inbox = readFileSync(join(ctx.folder, 'inbox.md'), 'utf8');
+  assert.equal(
+    inbox,
+    [
+      '# Inbox',
+      '',
+      '## Candidates',
+      '',
+      '- 2026-12-15 [pr] acme/web: Existing PR (https://github.com/acme/web/pull/10)',
+      '- 2026-12-16 [pr] acme/web: New PR (https://github.com/acme/web/pull/11)',
+      '',
+    ].join('\n'),
+  );
+});
+
+test('does nothing and never fails when gh is missing, signed out, offline or returns invalid JSON', () => {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  const initialStamp = '2026-12-14T00:00:00Z\n';
+  writeFileSync(join(ctx.careerHome, 'last-run'), initialStamp);
+
+  const missingGh = runHook(ctx, ['--host', 'claude-code'], { PATH: '' });
+  assert.equal(missingGh.status, 0);
+
+  const signedOut = runHook(ctx, ['--host', 'codex'], { GH_STUB_EXIT: '4', GH_STUB_STDERR: 'not logged in\n' });
+  assert.equal(signedOut.status, 0);
+
+  const offline = runHook(ctx, ['--host', 'antigravity'], { GH_STUB_EXIT: '1', GH_STUB_STDERR: 'no route to host\n' });
+  assert.equal(offline.status, 0);
+  assert.equal(offline.stdout, '{"decision":"stop"}');
+
+  const badJson = runHook(ctx, ['--host', 'claude-code'], { GH_STUB_RAW: 'not-json' });
+  assert.equal(badJson.status, 0);
+
+  assert.equal(existsSync(join(ctx.folder, 'inbox.md')), false);
+  assert.equal(readFileSync(join(ctx.careerHome, 'last-run'), 'utf8'), initialStamp);
+});
+
+test('each host manifest command runs hooks/hook.mjs end-to-end and skips Antigravity subagents', () => {
+  const claudeCmd = readJson('hooks/hooks.json').hooks.SessionEnd[0].hooks[0].command;
+  const codexCmd = readJson('hooks/codex.json').hooks.SessionEnd[0].hooks[0].command;
+  const agyCmd = readJson('hooks.json').career.Stop[0].command;
+
+  const cases = [
+    ['claude-code', claudeCmd, { CLAUDE_PLUGIN_ROOT: root }, '{"hook_event_name":"SessionEnd","session_id":"s1"}', ''],
+    ['codex', codexCmd, { PLUGIN_ROOT: root }, '{"hook_event_name":"SessionEnd","session_id":"s1"}', ''],
+    ['antigravity', agyCmd, {}, '{"hookEventName":"Stop","conversationId":"c1"}', '{"decision":"stop"}'],
+  ];
+
+  for (const [host, command, extraEnv, stdin, expectedStdout] of cases) {
+    const ctx = makeEnv();
+    writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+    writeFileSync(
+      ctx.fixturesPath,
+      JSON.stringify({
+        prs: [{ url: `https://github.com/acme/app/pull/${host.length}`, title: `PR via ${host}`, closedAt: '2026-12-16T10:00:00Z', repository: { nameWithOwner: 'acme/app' } }],
+      }),
+    );
+
+    const res = spawnSync('sh', ['-c', command], {
+      cwd: root,
+      env: {
+        PATH: `${ctx.bin}:${process.env.PATH ?? ''}`,
+        HOME: ctx.home,
+        CAREER_HOME: ctx.careerHome,
+        GH_STUB_LOG: ctx.log,
+        GH_STUB_FIXTURES: ctx.fixturesPath,
+        ...extraEnv,
+      },
+      input: stdin,
+      encoding: 'utf8',
+    });
+    assert.equal(res.status, 0, `${host}: ${res.stderr}`);
+    assert.equal(res.stdout, expectedStdout, host);
+    assert.ok(readFileSync(join(ctx.folder, 'inbox.md'), 'utf8').includes(`PR via ${host}`), host);
+  }
+
+  // Antigravity subagent stop must skip gh and still allow stopping.
+  const subCtx = makeEnv();
+  writeFileSync(join(subCtx.careerHome, 'config.json'), JSON.stringify({ folder: subCtx.folder, capture: true }));
+  const subRes = runHook(
+    subCtx,
+    ['--host', 'antigravity'],
+    {},
+    JSON.stringify({ hookEventName: 'Stop', conversationId: 'sub-1', rootConversationId: 'root-1' }),
+  );
+  assert.equal(subRes.status, 0);
+  assert.equal(subRes.stdout, '{"decision":"stop"}');
+  assert.deepEqual(readCalls(subCtx.log), []);
+});
+
+test('refuses symlinked inbox.md, rejects relative folder and flattens multiline titles', () => {
+  // Symlink guard
+  const symCtx = makeEnv();
+  const outside = join(symCtx.base, 'outside.md');
+  writeFileSync(outside, 'keep me\n');
+  symlinkSync(outside, join(symCtx.folder, 'inbox.md'));
+  writeFileSync(join(symCtx.careerHome, 'config.json'), JSON.stringify({ folder: symCtx.folder, capture: true }));
+  writeFileSync(
+    symCtx.fixturesPath,
+    JSON.stringify({
+      prs: [{ url: 'https://github.com/acme/web/pull/99', title: 'Test', closedAt: '2026-12-16T10:00:00Z', repository: { nameWithOwner: 'acme/web' } }],
+    }),
+  );
+  const symRes = runHook(symCtx);
+  assert.equal(symRes.status, 0);
+  assert.equal(readFileSync(outside, 'utf8'), 'keep me\n');
+  assert.equal(existsSync(join(symCtx.careerHome, 'last-run')), false);
+
+  // Relative folder guard
+  const relCtx = makeEnv();
+  writeFileSync(join(relCtx.careerHome, 'config.json'), JSON.stringify({ folder: 'relative/path', capture: true }));
+  assert.equal(runHook(relCtx).status, 0);
+  assert.deepEqual(readCalls(relCtx.log), []);
+
+  // Multiline title sanitization
+  const lineCtx = makeEnv();
+  writeFileSync(join(lineCtx.careerHome, 'config.json'), JSON.stringify({ folder: lineCtx.folder, capture: true }));
+  writeFileSync(
+    lineCtx.fixturesPath,
+    JSON.stringify({
+      prs: [
+        {
+          url: 'https://github.com/acme/web/pull/55',
+          title: 'First line\n- 2026-12-16 Injected line',
+          closedAt: '2026-12-16T10:00:00Z',
+          repository: { nameWithOwner: 'acme/web' },
+        },
+      ],
+    }),
+  );
+  assert.equal(runHook(lineCtx).status, 0);
+  const lines = readFileSync(join(lineCtx.folder, 'inbox.md'), 'utf8').trim().split('\n');
+  const bullets = lines.filter((line) => line.startsWith('- '));
+  assert.equal(bullets.length, 1);
+  assert.equal(bullets[0], '- 2026-12-16 [pr] acme/web: First line - 2026-12-16 Injected line (https://github.com/acme/web/pull/55)');
+});

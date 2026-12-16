@@ -45,8 +45,8 @@ Then start a new session.
 
 | Claude Code, Copilot CLI | Codex | Antigravity | Does |
 |---|---|---|---|
-| `/career:career setup` | `$career setup` | `/career setup` | Picks the folder, suggesting `~/career`, your review criteria and, if you want, a second-brain vault to write wins into |
-| `/career:career log [notes]` | `$career log [notes]` | `/career log [notes]` | Logs your wins from your notes or, without notes, a short check-in. `--from-prs [period]` lists your merged pull requests with `gh` and logs those you pick, with the effect you give |
+| `/career:career setup` | `$career setup` | `/career setup` | Picks the folder, suggesting `~/career`, your review criteria, an optional second-brain vault and whether to turn on session-end capture (`capture`, off by default) |
+| `/career:career log [notes]` | `$career log [notes]` | `/career log [notes]` | Logs your wins from your notes, pending candidates in `inbox.md` or, without notes, a short check-in. `--from-prs [period]` lists your merged pull requests with `gh` and logs those you pick, with the effect you give |
 | `/career:career digest [period]` | `$career digest [period]` | `/career digest [period]` | Drafts a digest of a month, a quarter or a date range, by review criterion, and writes it after your yes |
 
 The agent writes only what you said or a linked source holds, keeps your numbers as given, names people by role, and asks rather than guesses.
@@ -56,6 +56,7 @@ The agent writes only what you said or a linked source holds, keeps your numbers
 ```text
 ~/career/
   wins/2026-11.md      the wins of a month, one line each
+  inbox.md             optional PR and issue candidates from the session-end hook
   criteria.md          your review criteria
   digests/2026-Q4.md   drafts derived from the wins
 ```
@@ -66,7 +67,15 @@ A win is one line:
 - 2026-11-04 Fixed the flaky checkout tests [kind:: delivery] [effect:: the suite has passed 50 runs in a row] [part:: found the race in the test setup] [seen:: the QA lead] (source: chat)
 ```
 
-The fields are the Dataview inline fields that [Obsidian](https://obsidian.md/) reads, so the folder opens as an Obsidian vault. Writes only add: no line or file is changed or deleted. The config is `config.json` in `$CAREER_HOME`, by default `~/.config/career/`.
+The fields are the Dataview inline fields that [Obsidian](https://obsidian.md/) reads, so the folder opens as an Obsidian vault. Writes to wins, criteria and digests only add: no line or file is changed or deleted. `log` removes handled candidate lines from `inbox.md`. The config is `config.json` in `$CAREER_HOME`, by default `~/.config/career/`, alongside `last-run` when capture is on.
+
+## Session-end capture
+
+When `capture` is `true` in `config.json` (off by default, configured in `setup`), a local Node hook runs at session end in Claude Code, Codex and Antigravity. It makes no model call and uses no tokens.
+
+- Reads merged pull requests and closed issues since `$CAREER_HOME/last-run` with `gh`, deduplicates by URL and appends candidate lines to `inbox.md`.
+- Never writes win lines or touches `wins/`. You confirm candidates into wins the next time you run `log`.
+- Does nothing when config is missing, `capture` is `false`, `gh` is missing or signed out, or offline, and never fails a session.
 
 ## Turn it off
 
