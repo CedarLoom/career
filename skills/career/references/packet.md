@@ -2,7 +2,7 @@
 
 Draft a self-review or a promotion case for a period from the wins, criteria, goals and learnings. A packet is a draft derived from them, never the record.
 
-1. Take the kind, `self-review` or `promotion`, else ask for it, and the period as in step 1 of [digest](digest.md), else the last two full quarters.
+1. Take the kind, `self-review` or `promotion`, else ask for it, and the period as in step 1 of [digest](digest.md), else the date range `YYYY-MM-DD..YYYY-MM-DD` of the last two full quarters.
 2. Read the wins of the period as in step 2 of [digest](digest.md), the criteria, tag lines and goals as in its step 3, and the learning lines of `learnings/` for the months of the period. Without wins, say so and stop.
 3. Draft the packet:
    - `## Summary`: three to five sentences on the period, from the wins alone.

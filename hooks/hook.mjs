@@ -15,13 +15,16 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const GH_TIMEOUT_MS = 10_000;
 const INBOX_HEADER = '# Inbox\n\n## Candidates\n\n';
 const URL_PATTERN = /^https?:\/\/[^\s()]+$/;
-const EXISTING_URL_PATTERN = /https?:\/\/[^\s)]+/g;
+// The URL a candidate line ends with; a URL quoted inside a line's text is no candidate.
+const CANDIDATE_URL_PATTERN = /\((https?:\/\/[^\s()]+)\)[ \t\r]*$/gm;
 const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
 const EXCERPT_CHARS = 120;
+// Reviewers who work on the repository; anyone else can approve a public pull request.
+const TRUSTED_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 const REVIEWS_QUERY = `query($q: String!) {
   search(query: $q, type: ISSUE, first: 100) {
     nodes { ... on PullRequest { title repository { nameWithOwner }
-      reviews(states: APPROVED, first: 20) { nodes { url body submittedAt author { __typename } } } } }
+      reviews(states: APPROVED, last: 20) { nodes { url body submittedAt authorAssociation author { __typename } } } } }
   }
 }`;
 
@@ -92,7 +95,7 @@ function ghSearch(args) {
   }
 }
 
-// Approving reviews with a comment, by people, on the user's pull requests updated since `sinceIso`, as entries of
+// Approving reviews with a comment, by people who work on the repository, on the user's pull requests updated since `sinceIso`, as entries of
 // collectCandidates whose title quotes the comment.
 function ghReviews(sinceIso) {
   const run = spawnSync('gh', [
@@ -111,8 +114,10 @@ function ghReviews(sinceIso) {
   for (const pr of nodes) {
     for (const review of pr?.reviews?.nodes ?? []) {
       const body = cleanText(review?.body);
-      if (!body || review?.author?.__typename !== 'User' || !(Date.parse(review.submittedAt) >= since)) continue;
-      const excerpt = body.length > EXCERPT_CHARS ? `${body.slice(0, EXCERPT_CHARS - 3)}...` : body;
+      if (!body || review?.author?.__typename !== 'User' || !TRUSTED_ASSOCIATIONS.has(review.authorAssociation)) continue;
+      if (!(Date.parse(review.submittedAt) >= since)) continue;
+      const chars = Array.from(body);
+      const excerpt = chars.length > EXCERPT_CHARS ? `${chars.slice(0, EXCERPT_CHARS - 3).join('')}...` : body;
       entries.push({ url: review.url, title: `"${excerpt}" on ${cleanText(pr.title)}`, closedAt: review.submittedAt, repository: pr.repository });
     }
   }
@@ -129,7 +134,7 @@ function readExistingInbox(inboxPath) {
   try {
     if (!fstatSync(fd).isFile()) return { ok: false };
     const text = readFileSync(fd, 'utf8');
-    return { ok: true, exists: true, urls: new Set(text.match(EXISTING_URL_PATTERN) ?? []) };
+    return { ok: true, exists: true, urls: new Set(Array.from(text.matchAll(CANDIDATE_URL_PATTERN), (match) => match[1])) };
   } finally {
     closeSync(fd);
   }
@@ -238,8 +243,8 @@ function run() {
   ]);
   if (authoredIssues === null) return;
 
-  const reviews = ghReviews(sinceIso);
-  if (reviews === null) return;
+  // Review praise is a bonus: a failed review query, such as an SSO-protected organization, adds none.
+  const reviews = ghReviews(sinceIso) ?? [];
 
   const lines = collectCandidates(
     [['pr', prs], ['issue', assignedIssues], ['issue', authoredIssues], ['review', reviews]],
