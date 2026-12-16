@@ -1,6 +1,6 @@
 {
   "name": "career",
   "displayName": "career",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Logs your wins at work and drafts digests and review packets from them, as plain Markdown files in a folder you pick."
 }
