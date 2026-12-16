@@ -13,6 +13,7 @@ Run `/career:career <mode>` (`$career <mode>` in Codex, `/career <mode>` in Anti
 - `setup`: pick the folder, optionally a second-brain vault, and whether the session-end hook captures candidates into `inbox.md`.
 - `log`: turn rough notes, check-in answers, inbox candidates or, with `--from-prs`, merged pull requests the user confirms into win lines.
 - `digest [period]`: draft a digest of the wins of a month, a quarter or a date range.
+- `criteria [tag|gaps] [period]`: add review criteria, tag logged wins with them, or show the criteria with little or only claimed evidence.
 
 Without a mode, run `log` when the user gives notes to record or nothing at all. Run `setup` first whenever the config below is missing.
 
@@ -30,7 +31,7 @@ Read the config before any mode. A missing config or `folder`: run `setup`.
 
 - `wins/YYYY-MM.md`: the wins of a month, under `## Wins`, one line each.
 - `inbox.md`: optional candidate lines appended by the session-end hook, under `## Candidates`; never wins until confirmed in `log`.
-- `criteria.md`: the user's review criteria under `## Criteria`, one line each as `- <name>: <what it means>`.
+- `criteria.md`: the user's review criteria under `## Criteria`, one line each as `- <name>: <what it means>`, and under `## Tags` the lines that tie a logged win to a criterion.
 - `digests/<period>.md`: the digests, drafts derived from the wins; never the record.
 
 A win line:

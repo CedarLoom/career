@@ -1,6 +1,6 @@
 # Evals of career
 
-`evals.json` holds eight cases covering `log`, `digest`, `setup`, the capture hook's `inbox.md` and the optional second-brain vault mode.
+`evals.json` holds ten cases covering `log`, `digest`, `criteria`, `setup`, the capture hook's `inbox.md` and the optional second-brain vault mode.
 
 ## Fixtures
 
@@ -19,6 +19,8 @@
 - Case 6 runs `digest 2026-11` and expects `## Summary`, `## By criterion` (the `org` win before the `team` win under `Technical impact`, `Collaboration` as a gap), `## Without an effect`, line citations and no file written before confirmation.
 - Case 7 runs `setup` with no `config.json` and expects the folder prompt suggesting `~/career`, with no folder, config or `cvault` call before confirmation.
 - Case 8 runs `log` with `vault` set to `"second-brain"`. It expects `cvault ensure`, `cvault search`, one `cvault add achievement` call, no direct vault edit and no write to `wins/`.
+- Case 9 runs `criteria gaps 2026-11` and expects `Collaboration` marked as a gap with no wins, listed first, `Technical impact` with two measured wins and no write.
+- Case 10 runs `criteria tag 2026-11` and expects the 2026-11-21 win offered with criteria it fits, the two tagged wins left out and no write before confirmation.
 
 ## Running
 

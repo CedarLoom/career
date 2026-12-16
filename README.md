@@ -45,9 +45,10 @@ Then start a new session.
 
 | Claude Code, Copilot CLI | Codex | Antigravity | Does |
 |---|---|---|---|
-| `/career:career setup` | `$career setup` | `/career setup` | Picks the folder, suggesting `~/career`, your review criteria, an optional second-brain vault and whether to turn on session-end capture (`capture`, off by default) |
+| `/career:career setup` | `$career setup` | `/career setup` | Picks the folder, suggesting `~/career`, your review criteria through `criteria`, an optional second-brain vault and whether to turn on session-end capture (`capture`, off by default) |
 | `/career:career log [notes]` | `$career log [notes]` | `/career log [notes]` | Logs your wins from your notes, pending candidates in `inbox.md` or, without notes, a short check-in. `--from-prs [period]` lists your merged pull requests with `gh` and logs those you pick, with the effect you give |
 | `/career:career digest [period]` | `$career digest [period]` | `/career digest [period]` | Drafts a digest of a month, a quarter or a date range, by review criterion, and writes it after your yes |
+| `/career:career criteria [tag\|gaps] [period]` | `$career criteria [tag\|gaps] [period]` | `/career criteria [tag\|gaps] [period]` | Adds review criteria, tags logged wins with them after your yes, or shows the gaps: criteria with fewer than two wins or only claimed evidence |
 
 The agent writes only what you said or a linked source holds, keeps your numbers as given, names people by role, and asks rather than guesses.
 
@@ -57,7 +58,7 @@ The agent writes only what you said or a linked source holds, keeps your numbers
 ~/career/
   wins/2026-11.md      the wins of a month, one line each
   inbox.md             optional PR and issue candidates from the session-end hook
-  criteria.md          your review criteria
+  criteria.md          your review criteria and the wins tagged with them
   digests/2026-Q4.md   drafts derived from the wins
 ```
 
