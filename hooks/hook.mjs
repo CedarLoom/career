@@ -146,7 +146,8 @@ function appendCandidates(inboxPath, exists, lines) {
   const block = `${lines.join('\n')}\n`;
   if (!exists) {
     try {
-      const fd = openSync(inboxPath, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o644);
+      // Owner-only: the inbox quotes review comments, which can come from private repositories.
+      const fd = openSync(inboxPath, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
       try {
         writeFileSync(fd, `${INBOX_HEADER}${block}`);
         return;
@@ -157,7 +158,7 @@ function appendCandidates(inboxPath, exists, lines) {
       if (error?.code !== 'EEXIST') throw error;
     }
   }
-  const fd = openSync(inboxPath, constants.O_RDWR | constants.O_APPEND | constants.O_NOFOLLOW, 0o644);
+  const fd = openSync(inboxPath, constants.O_RDWR | constants.O_APPEND | constants.O_NOFOLLOW);
   try {
     const { size } = fstatSync(fd);
     if (size === 0) {

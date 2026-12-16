@@ -73,7 +73,7 @@ A win is one line:
 - 2026-11-04 Fixed the flaky checkout tests [kind:: delivery] [effect:: the suite has passed 50 runs in a row] [part:: found the race in the test setup] [seen:: the QA lead] [scope:: team] [evidence:: measured] (source: chat)
 ```
 
-`scope` says how far a win reached (`self`, `team`, `org` or `company`) and `evidence` how well it is backed (`measured`, `observed` or `claimed`). `log` suggests both for you to confirm, and digests list wins by them.
+`scope` says how far a win reached (`self`, `team`, `org` or `company`) and `evidence` how well it is backed (`measured`, `observed` or `claimed`). `log` sets both from your notes, proposes a `scope` your notes do not give, and shows both for you to confirm when it asks you anything; else it writes the line and shows it. Digests list wins by them.
 
 A lesson, praise or feedback you received is a learning, one line in `learnings/`, apart from the wins:
 

@@ -3,7 +3,7 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -169,6 +169,8 @@ test('appends PR and issue candidates to inbox.md and never writes a win line', 
       '',
     ].join('\n'),
   );
+  // A new inbox is owner-only: it quotes review comments of private repositories.
+  if (process.platform !== 'win32') assert.equal(statSync(join(ctx.folder, 'inbox.md')).mode & 0o777, 0o600);
   // Must never write Dataview win-line fields or touch wins/.
   assert.doesNotMatch(inbox, /\[(?:kind|effect|part|seen|criterion)::/);
   assert.doesNotMatch(inbox, /\(source:/);
