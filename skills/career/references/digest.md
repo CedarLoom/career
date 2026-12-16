@@ -9,6 +9,7 @@ Draft a digest of the wins of a period for a review, a promotion case or a statu
    - `## Summary`: three to five sentences on what the period delivered, from the wins alone.
    - `## By criterion`: per criterion, the wins that name it, each with its date, text and effect. Then the criteria no win names, as gaps.
    - `## Without an effect`: the wins with no `effect`, so the user can add one.
+   - Within each section, list wins by `scope` (`company`, `org`, `team`, `self`, then none), then by `evidence` (`measured`, `observed`, `claimed`, then none), then by date.
    - Every line cites its win: its file and line, or with second-brain its note and block id.
 5. Show the draft. After the user's yes, write it to `digests/<period>.md` in the folder. When that file exists, write `digests/<period>-2.md`, `-3` and so on: never replace a file.
 

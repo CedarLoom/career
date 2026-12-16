@@ -64,8 +64,10 @@ The agent writes only what you said or a linked source holds, keeps your numbers
 A win is one line:
 
 ```markdown
-- 2026-11-04 Fixed the flaky checkout tests [kind:: delivery] [effect:: the suite has passed 50 runs in a row] [part:: found the race in the test setup] [seen:: the QA lead] (source: chat)
+- 2026-11-04 Fixed the flaky checkout tests [kind:: delivery] [effect:: the suite has passed 50 runs in a row] [part:: found the race in the test setup] [seen:: the QA lead] [scope:: team] [evidence:: measured] (source: chat)
 ```
+
+`scope` says how far a win reached (`self`, `team`, `org` or `company`) and `evidence` how well it is backed (`measured`, `observed` or `claimed`). `log` suggests both for you to confirm, and digests list wins by them.
 
 The fields are the Dataview inline fields that [Obsidian](https://obsidian.md/) reads, so the folder opens as an Obsidian vault. Writes to wins, criteria and digests only add: no line or file is changed or deleted. `log` removes handled candidate lines from `inbox.md`. The config is `config.json` in `$CAREER_HOME`, by default `~/.config/career/`, alongside `last-run` when capture is on.
 

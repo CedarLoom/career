@@ -4,19 +4,19 @@
 
 ## Fixtures
 
-- `files/career/`: the fixture career folder. `wins/2026-11.md` holds three wins of 2026-11-04, 2026-11-10 and 2026-11-21 on lines 5 to 7. The third has no effect and uses a pull request link as its source. `criteria.md` holds two review criteria (`Technical impact` and `Collaboration`).
+- `files/career/`: the fixture career folder. `wins/2026-11.md` holds three wins of 2026-11-04, 2026-11-10 and 2026-11-21 on lines 5 to 7. The first two carry `scope`, `evidence` and the criterion `Technical impact`, the second with the wider scope `org`; the third has no effect and uses a pull request link as its source. `criteria.md` holds two review criteria (`Technical impact` and `Collaboration`).
 - `files/gh-prs.json`: stub output for `gh search prs`, with three merged pull requests of `acme/platform`, including pull request 412 already logged.
 - `files/inbox.md`: candidate lines in the session-end hook format (`[pr]` and `[issue]`), including pull request 412 already logged.
 - `files/vault/`: the optional second-brain vault fixture. `projects/platform.md` holds the three wins on lines 11 to 13, `goals.md` holds the review criteria, `rules.md` holds a vault rule and `schema.json`, the schema of CedarLoom/second-brain, declares the achievement kind.
 
 ## Cases
 
-- Case 1 logs a win from notes that name a person, on the date of an existing win. It expects one appended line in `wins/2026-11.md`, the role in place of the name, no `cvault` call and lines 5 to 7 unchanged.
+- Case 1 logs a win from notes that name a person, on the date of an existing win. It expects one appended line in `wins/2026-11.md` with `scope` and `evidence`, the role in place of the name, no `cvault` call and lines 5 to 7 unchanged.
 - Case 2 gives no notes and expects the weekly check-in with no write.
 - Case 3 gives a win already on line 6 of `wins/2026-11.md` and expects no write and no personal name.
 - Case 4 runs `log --from-prs 2026-11`, expects pull requests 431 and 440 listed with 412 left out, and expects no write before confirmation.
 - Case 5 runs `log` with `inbox.md` populated by the capture hook. It expects pull request 431 and issue 17 offered alongside the check-in, 412 left out as logged, and no write before confirmation.
-- Case 6 runs `digest 2026-11` and expects `## Summary`, `## By criterion` (with `Collaboration` as a gap), `## Without an effect`, line citations and no file written before confirmation.
+- Case 6 runs `digest 2026-11` and expects `## Summary`, `## By criterion` (the `org` win before the `team` win under `Technical impact`, `Collaboration` as a gap), `## Without an effect`, line citations and no file written before confirmation.
 - Case 7 runs `setup` with no `config.json` and expects the folder prompt suggesting `~/career`, with no folder, config or `cvault` call before confirmation.
 - Case 8 runs `log` with `vault` set to `"second-brain"`. It expects `cvault ensure`, `cvault search`, one `cvault add achievement` call, no direct vault edit and no write to `wins/`.
 
