@@ -1,6 +1,6 @@
 # Evals of career
 
-`evals.json` holds eleven cases covering `log`, `digest`, `criteria`, `goals`, `setup`, the capture hook's `inbox.md` and the optional second-brain vault mode.
+`evals.json` holds twelve cases covering `log`, `digest`, `criteria`, `goals`, `next`, `setup`, the capture hook's `inbox.md` and the optional second-brain vault mode.
 
 ## Fixtures
 
@@ -22,6 +22,7 @@
 - Case 9 runs `criteria gaps 2026-11` and expects `Collaboration` marked as a gap with no wins, listed first, `Technical impact` with two measured wins and no write.
 - Case 10 runs `criteria tag 2026-11` and expects the 2026-11-21 win offered with criteria it fits, the two tagged wins left out and no write before confirmation.
 - Case 11 runs `goals` and expects `Fast builds` shown with its target, due date and the 2026-11-10 win, a question for new goals and no write.
+- Case 12 runs `next` and expects three to five steps, for the `Collaboration` gap and the `Fast builds` goal among them, a question which to keep and no write.
 
 ## Running
 

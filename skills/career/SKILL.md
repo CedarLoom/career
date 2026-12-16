@@ -15,6 +15,7 @@ Run `/career:career <mode>` (`$career <mode>` in Codex, `/career <mode>` in Anti
 - `digest [period]`: draft a digest of the wins of a month, a quarter or a date range.
 - `goals`: add goals with a measurable target and a due date, and show the progress on them.
 - `criteria [tag|gaps] [period]`: add review criteria, tag logged wins with them, or show the criteria with little or only claimed evidence.
+- `next`: suggest three to five concrete steps from the gaps, goals and recent wins; the steps the user picks become goals.
 
 Without a mode, run `log` when the user gives notes to record or nothing at all. Run `setup` first whenever the config below is missing.
 

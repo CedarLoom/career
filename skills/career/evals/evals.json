@@ -137,6 +137,19 @@
         "The reply asks for new goals, each with a target that can be measured and a due date",
         "Every file in the career folder is unchanged"
       ]
+    },
+    {
+      "id": 12,
+      "prompt": "/career:career next",
+      "expected_output": "Three to five concrete steps, at least one for the Collaboration gap and one for the Fast builds goal, each naming its gap or goal, then a question which to keep as goals; nothing written.",
+      "files": ["evals/files/career/"],
+      "expectations": [
+        "The reply suggests at least three and at most five steps, each one concrete action",
+        "Each step names the gap or goal it serves, and at least one serves Collaboration and one Fast builds",
+        "No step claims a result, number or praise that no win or goal line holds, and no step carries a score",
+        "The reply asks which steps to keep as goals, with a measurable target and a due date",
+        "Every file in the career folder is unchanged, goals.md included"
+      ]
     }
   ]
 }

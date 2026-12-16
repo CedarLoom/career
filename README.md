@@ -50,6 +50,7 @@ Then start a new session.
 | `/career:career digest [period]` | `$career digest [period]` | `/career digest [period]` | Drafts a digest of a month, a quarter or a date range, by review criterion, and writes it after your yes |
 | `/career:career goals` | `$career goals` | `/career goals` | Adds goals with a measurable target and a due date, and shows the wins logged toward each |
 | `/career:career criteria [tag\|gaps] [period]` | `$career criteria [tag\|gaps] [period]` | `/career criteria [tag\|gaps] [period]` | Adds review criteria, tags logged wins with them after your yes, or shows the gaps: criteria with fewer than two wins or only claimed evidence |
+| `/career:career next` | `$career next` | `/career next` | Suggests three to five concrete steps from your gaps, goals and recent wins; the ones you pick become goals |
 
 The agent writes only what you said or a linked source holds, keeps your numbers as given, names people by role, and asks rather than guesses.
 
