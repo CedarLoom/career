@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 
 const json = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const MANIFESTS = ['.claude-plugin/plugin.json', '.codex-plugin/plugin.json', '.antigravity-plugin/plugin.json', '.github/plugin/plugin.json'];
@@ -32,6 +32,34 @@ test('the host hook manifests point to hooks/hook.mjs', () => {
   assert.equal(json('hooks/codex.json').hooks.SessionEnd[0].hooks[0].command, 'node "$PLUGIN_ROOT/hooks/hook.mjs" --host codex');
   assert.equal(json('.codex-plugin/plugin.json').hooks, './hooks/codex.json');
   assert.equal(json('hooks.json').career.Stop[0].command, 'node ./hooks/hook.mjs --host antigravity');
+});
+
+test('career skill evals parse, target /career:career and reference existing fixtures', () => {
+  const readme = readFileSync(new URL('../skills/career/evals/README.md', import.meta.url), 'utf8');
+  assert.ok(readme.trim().length > 0);
+  assert.doesNotMatch(readme, /\/second-brain:career/);
+
+  const evals = json('skills/career/evals/evals.json');
+  assert.equal(evals.skill_name, 'career');
+  assert.ok(Array.isArray(evals.evals) && evals.evals.length >= 4);
+
+  const ids = new Set();
+  for (const item of evals.evals) {
+    assert.equal(typeof item.id, 'number');
+    assert.ok(!ids.has(item.id), `duplicate eval id ${item.id}`);
+    ids.add(item.id);
+    assert.match(item.prompt, /^\/career:career(\s|$)/);
+    assert.doesNotMatch(item.prompt, /\/second-brain:career/);
+    assert.ok(typeof item.expected_output === 'string' && item.expected_output.trim().length > 0);
+    assert.ok(Array.isArray(item.expectations) && item.expectations.length > 0);
+    assert.ok(Array.isArray(item.files));
+    for (const rel of item.files) {
+      assert.ok(existsSync(new URL(`../skills/career/${rel}`, import.meta.url)), rel);
+    }
+  }
+
+  const prs = json('skills/career/evals/files/gh-prs.json');
+  assert.ok(Array.isArray(prs) && prs.length > 0);
 });
 
 test('no em dash in tracked text', () => {
