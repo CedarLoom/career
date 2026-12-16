@@ -45,7 +45,7 @@ With `vault` set to `"second-brain"`, wins go into the vault instead of `wins/`:
 
 1. Run `sb ensure`. It prints the vault path. On an error, or when the shell finds no `sb`, show the message and stop: tell the user to install second-brain or run `setup` again to write to the folder.
 2. Read the vault's `rules.md` and keep to it: a win it keeps out gets no line.
-3. Write each win with `sb achievement add`, read existing wins with `sb search --kind achievement`, and take the criteria from `goals.md` under `### Criteria` of `## Review criteria`. Write nothing into the vault with a file tool or a script of your own.
+3. Write each win with `sb add achievement`, read existing wins with `sb search --kind achievement`, and take the criteria from `goals.md` under `### Criteria` of `## Review criteria`. Write nothing into the vault with a file tool or a script of your own.
 
 Digests stay in the career folder either way.
 

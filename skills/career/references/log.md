@@ -35,7 +35,7 @@ A praise or an ask in the notes gets no line of its own: only wins are logged. A
    - With second-brain: one command per win, each value one single-quoted argument, with each `'` in it written as `'\''`, so the shell expands nothing in it, `--seen` and `--criterion` once per value, and `--note` the project note of step 1 the win belongs to by its path in the vault, else today's `daily/<today>.md`; never a note step 1 did not find. When neither exists, write nothing for that win and tell the user why.
 
      ```sh
-     sb achievement add --note projects/platform.md --date 2026-11-04 --text 'Fixed the flaky checkout tests' --kind delivery --effect 'the checkout suite has passed 50 runs in a row since' --part 'found the race in the test setup' --seen 'the QA lead' --source chat --json
+     sb add achievement --note projects/platform.md --date 2026-11-04 --text 'Fixed the flaky checkout tests' --kind delivery --effect 'the checkout suite has passed 50 runs in a row since' --part 'found the race in the test setup' --seen 'the QA lead' --source chat --json
      ```
 
      Exit 0: the JSON gives `note`, `line` and `text`; with `skipped`, the note already held that line. Exit 1: the vault refused the line by its shape or a rule: show the message and go on. Exit 2: show the message and stop.
