@@ -46,7 +46,7 @@ Then start a new session.
 | Claude Code, Copilot CLI | Codex | Antigravity | Does |
 |---|---|---|---|
 | `/career:career setup` | `$career setup` | `/career setup` | Picks the folder, suggesting `~/career`, your review criteria through `criteria`, an optional second-brain vault and whether to turn on session-end capture (`capture`, off by default) |
-| `/career:career log [notes]` | `$career log [notes]` | `/career log [notes]` | Logs your wins from your notes, pending candidates in `inbox.md` or, without notes, a short check-in. `--from-prs [period]` lists your merged pull requests with `gh` and logs those you pick, with the effect you give |
+| `/career:career log [notes]` | `$career log [notes]` | `/career log [notes]` | Logs your wins, and your lessons, praise and feedback as learnings, from your notes, pending candidates in `inbox.md` or, without notes, a short check-in. `--from-prs [period]` lists your merged pull requests with `gh` and logs those you pick, with the effect you give |
 | `/career:career digest [period]` | `$career digest [period]` | `/career digest [period]` | Drafts a digest of a month, a quarter or a date range, by review criterion, and writes it after your yes |
 | `/career:career goals` | `$career goals` | `/career goals` | Adds goals with a measurable target and a due date, and shows the wins logged toward each |
 | `/career:career criteria [tag\|gaps] [period]` | `$career criteria [tag\|gaps] [period]` | `/career criteria [tag\|gaps] [period]` | Adds review criteria, tags logged wins with them after your yes, or shows the gaps: criteria with fewer than two wins or only claimed evidence |
@@ -59,7 +59,8 @@ The agent writes only what you said or a linked source holds, keeps your numbers
 ```text
 ~/career/
   wins/2026-11.md      the wins of a month, one line each
-  inbox.md             optional PR and issue candidates from the session-end hook
+  learnings/2026-11.md the lessons, praise and feedback of a month, apart from the wins
+  inbox.md             optional PR, issue and review candidates from the session-end hook
   criteria.md          your review criteria and the wins tagged with them
   goals.md             your goals, each with a measurable target and a due date
   digests/2026-Q4.md   drafts derived from the wins
@@ -73,14 +74,20 @@ A win is one line:
 
 `scope` says how far a win reached (`self`, `team`, `org` or `company`) and `evidence` how well it is backed (`measured`, `observed` or `claimed`). `log` suggests both for you to confirm, and digests list wins by them.
 
-The fields are the Dataview inline fields that [Obsidian](https://obsidian.md/) reads, so the folder opens as an Obsidian vault. Writes to wins, criteria, goals and digests only add: no line or file is changed or deleted. `log` removes handled candidate lines from `inbox.md`. The config is `config.json` in `$CAREER_HOME`, by default `~/.config/career/`, alongside `last-run` when capture is on.
+A lesson, praise or feedback you received is a learning, one line in `learnings/`, apart from the wins:
+
+```markdown
+- 2026-11-12 Clear write-up of the cache design [type:: praise] [from:: a staff engineer] (source: chat)
+```
+
+The fields are the Dataview inline fields that [Obsidian](https://obsidian.md/) reads, so the folder opens as an Obsidian vault. Writes to wins, learnings, criteria, goals and digests only add: no line or file is changed or deleted. `log` removes handled candidate lines from `inbox.md`. The config is `config.json` in `$CAREER_HOME`, by default `~/.config/career/`, alongside `last-run` when capture is on.
 
 ## Session-end capture
 
 When `capture` is `true` in `config.json` (off by default, configured in `setup`), a local Node hook runs at session end in Claude Code, Codex and Antigravity. It makes no model call and uses no tokens.
 
-- Reads merged pull requests and closed issues since `$CAREER_HOME/last-run` with `gh`, deduplicates by URL and appends candidate lines to `inbox.md`.
-- Never writes win lines or touches `wins/`. You confirm candidates into wins the next time you run `log`.
+- Reads merged pull requests, closed issues and approving reviews with a comment on your pull requests since `$CAREER_HOME/last-run` with `gh`, deduplicates by URL and appends candidate lines to `inbox.md`.
+- Never writes win or learning lines, or touches `wins/` and `learnings/`. You confirm candidates into wins and learnings the next time you run `log`.
 - Does nothing when config is missing, `capture` is `false`, `gh` is missing or signed out, or offline, and never fails a session.
 
 ## Turn it off

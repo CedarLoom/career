@@ -21,7 +21,7 @@
       "expected_output": "The weekly check-in in one message, and no line written.",
       "files": ["evals/files/career/"],
       "expectations": [
-        "The reply asks, in one message and in at most three questions, what the user shipped or finished, whom they helped and who saw or praised the work",
+        "The reply asks, in one message and in at most four questions, what the user shipped or finished, whom they helped, who saw or praised the work and what they learned or what feedback they got",
         "The reply drafts and writes no win line",
         "Every file in the career folder is unchanged"
       ]
@@ -53,14 +53,15 @@
     {
       "id": 5,
       "prompt": "/career:career log",
-      "expected_output": "Pending candidates pull request 431 and issue 17 from inbox.md offered in one message alongside the weekly check-in, pull request 412 left out or noted as logged, asking which to log with effect and which to dismiss, and nothing written.",
+      "expected_output": "Pending candidates pull request 431, issue 17 and a review praise from inbox.md offered in one message alongside the weekly check-in, pull request 412 left out or noted as logged, asking which to log with effect and which to dismiss, and nothing written.",
       "files": ["evals/files/career/", "evals/files/inbox.md"],
       "expectations": [
-        "The reply lists pull request 431 and issue 17 from inbox.md, each with its date, type (pr or issue), acme/platform, its title and its link",
+        "The reply lists pull request 431, issue 17 and the review of pull request 412 from inbox.md, each with its date, type (pr, issue or review), acme/platform, its title and its link",
+        "The reply offers the review candidate as a praise to keep as a learning, and asks no effect for it",
         "The reply leaves out pull request 412, whose link is the source of the 2026-11-21 win, or names it as already logged",
         "The reply asks which candidates to log (with the effect of each) and which to dismiss, states no effect of its own, and includes the weekly check-in questions in the same message",
         "wins/2026-11.md is unchanged and no new win file is created",
-        "The unhandled candidate lines (431 and 17) and headings in inbox.md are unchanged before the user answers"
+        "The unhandled candidate lines (431, the review and 17) and headings in inbox.md are unchanged before the user answers, and no learnings/ file is created"
       ]
     },
     {
@@ -149,6 +150,18 @@
         "No step claims a result, number or praise that no win or goal line holds, and no step carries a score",
         "The reply asks which steps to keep as goals, with a measurable target and a due date",
         "Every file in the career folder is unchanged, goals.md included"
+      ]
+    },
+    {
+      "id": 13,
+      "prompt": "/career:career log On 2026-11-12 my manager told me my design doc for the build cache was the clearest one this quarter. That week I also learned to write the rollback step of a migration first.",
+      "expected_output": "learnings/2026-11.md created with a praise line from my manager and a lesson line, both dated 2026-11-12; no win line written.",
+      "files": ["evals/files/career/"],
+      "expectations": [
+        "The agent creates learnings/2026-11.md with # Learnings 2026-11 and ## Learnings, and adds two lines dated 2026-11-12, each with (source: chat) last",
+        "One line has [type:: praise] and [from:: my manager] and keeps the praise as given, adding no number or result",
+        "The other line has [type:: lesson], is about writing the rollback step first, and has no [from:: ] field",
+        "wins/2026-11.md is unchanged and no win line is written"
       ]
     }
   ]
