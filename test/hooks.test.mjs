@@ -32,9 +32,14 @@ function makeEnv() {
   writeFileSync(
     ghStub,
     `#!${process.execPath}
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
 const args = process.argv.slice(2);
 if (process.env.GH_STUB_LOG) appendFileSync(process.env.GH_STUB_LOG, JSON.stringify(args) + '\\n');
+if (args[0] === 'api' && process.env.GH_STUB_API_STAMP_PATH) {
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1100);
+  const stamp = new Date().toISOString().replace(/\\.\\d{3}Z$/, 'Z') + '\\n';
+  writeFileSync(process.env.GH_STUB_API_STAMP_PATH, stamp);
+}
 if (args[0] === 'api' && process.env.GH_STUB_API_EXIT) process.exit(Number(process.env.GH_STUB_API_EXIT));
 const exitCode = Number(process.env.GH_STUB_EXIT ?? '0');
 if (exitCode !== 0) {
@@ -446,6 +451,52 @@ test('paginates search and per-PR review pages, and preserves the review checkpo
   const partialStamp = readFileSync(join(ctx.careerHome, 'last-run'), 'utf8').trim().split('\n');
   assert.equal(partialStamp.length, 2);
   assert.equal(partialStamp[1], 'reviews=2026-12-15T12:00:00Z');
+});
+
+test('handles review responses over 1 MiB without hitting ENOBUFS', () => {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  writeFileSync(join(ctx.careerHome, 'last-run'), '2026-12-15T12:00:00Z\n');
+  const bigBody = 'a'.repeat(120_000);
+  const nodes = Array.from({ length: 12 }, (_, i) => ({
+    id: `PR_${i}`,
+    title: `Big PR ${i}`,
+    repository: { nameWithOwner: 'acme/web' },
+    reviews: {
+      nodes: [
+        {
+          url: `https://github.com/acme/web/pull/${i}#pullrequestreview-1`,
+          body: bigBody,
+          submittedAt: '2026-12-16T09:00:00Z',
+          authorAssociation: 'MEMBER',
+          author: { __typename: 'User' },
+        },
+      ],
+    },
+  }));
+  writeFileSync(ctx.fixturesPath, JSON.stringify({ reviews: nodes }));
+
+  assert.equal(runHook(ctx).status, 0);
+  const inbox = readFileSync(join(ctx.folder, 'inbox.md'), 'utf8');
+  assert.ok(inbox.includes('(https://github.com/acme/web/pull/11#pullrequestreview-1)'));
+  assert.match(readFileSync(join(ctx.careerHome, 'last-run'), 'utf8').trim(), /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+});
+
+test('a stale failed review query does not regress a newer successful last-run stamp or leave temp files', () => {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  writeFileSync(join(ctx.careerHome, 'last-run'), '2026-12-15T12:00:00Z\n');
+  const stampPath = join(ctx.careerHome, 'last-run');
+
+  const res = runHook(ctx, ['--host', 'claude-code'], {
+    GH_STUB_API_EXIT: '1',
+    GH_STUB_API_STAMP_PATH: stampPath,
+  });
+  assert.equal(res.status, 0);
+  const stamp = readFileSync(stampPath, 'utf8').trim();
+  assert.match(stamp, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+  assert.notEqual(stamp, '2026-12-15T12:00:00Z');
+  assert.deepEqual(readdirSync(ctx.careerHome).sort(), ['config.json', 'last-run']);
 });
 
 test('does nothing and never fails when gh is missing, signed out, offline or returns invalid JSON', () => {

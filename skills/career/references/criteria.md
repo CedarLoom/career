@@ -18,7 +18,7 @@ A period is a month `YYYY-MM`, a quarter `YYYY-Qn` or a date range `YYYY-MM-DD..
 
 1. Take the period, else the last three full months and the current one. Read the criteria as in [Add](#add); without any, say so and offer Add.
 2. Read the wins of the period as in step 2 of [digest](digest.md), and the tag lines under `## Tags` of `criteria.md`. A win names a criterion by its `criterion` field or by a tag line with its date and text; when two wins share both, the tag's `(win: ...)` tells which.
-3. List each win that fits a criterion it does not yet name, with its date, text and those missing criteria, omitting every win-criterion pair already recorded, in one message, and ask which to confirm; the user may also name another win and criterion to tag. Write nothing before the user answers.
+3. List each win that fits a criterion it does not yet name, with its date, text, reference (`wins/<YYYY-MM>.md:line`, or with second-brain the note and block id, as in step 4) and those missing criteria, omitting every win-criterion pair already recorded, in one message, and ask which to confirm; the user may also name another win and criterion to tag. Write nothing before the user answers.
 4. For each confirmed pair not already recorded (skipping any pair the win already names), add a tag line under `## Tags` at the end of `criteria.md`, adding the heading when missing, and creating a missing file with `# Criteria`, a blank line and `## Tags`:
 
    ```markdown
