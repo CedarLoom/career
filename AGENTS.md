@@ -8,8 +8,8 @@
 ## Repo rules
 
 - career is one skill, `skills/career/`, with its modes in `references/`. It runs only when the user types it: its front matter keeps `disable-model-invocation: true`, and `agents/openai.yaml` keeps `allow_implicit_invocation: false`.
-- By default career writes only into the folder the user picked and its own `config.json` and `last-run` in `$CAREER_HOME`; with `vault` set, it also writes into the vault, only through `sb`. Writes to wins, criteria, digests and the vault are additive: add lines and files, never change or delete one. Only `log` clears handled candidate lines from `inbox.md`, and the session-end hook appends only candidate lines to `inbox.md`.
-- `sb` is optional: only `vault: "second-brain"` in the config makes career call it. Nothing else may need second-brain.
+- By default career writes only into the folder the user picked and its own `config.json` and `last-run` in `$CAREER_HOME`; with `vault` set, it also writes into the vault, only through `cvault`. Writes to wins, learnings, criteria, goals, digests and the vault are additive: add lines and files, never change or delete one. Only `log` clears handled candidate lines from `inbox.md`, and the session-end hook appends only candidate lines to `inbox.md`.
+- `cvault` is optional: only `vault: "second-brain"` in the config makes career call it. Nothing else may need `cvault` or second-brain.
 - Critical: a change that lets career change or delete a line or file the user has, write outside the picked folder, or send wins anywhere.
 - The four manifests (`.claude-plugin/`, `.codex-plugin/`, `.antigravity-plugin/`, `.github/plugin/`) carry one name and one version; release-please bumps the versions.
 - Every action is pinned to a full commit SHA with its version comment; each job gets the least `permissions` it needs.

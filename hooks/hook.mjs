@@ -1,21 +1,50 @@
 // SessionEnd hook for Claude Code, Codex and Antigravity:
 // node hooks/hook.mjs --host <claude-code|codex|antigravity>
 // Reads $CAREER_HOME/config.json (default ~/.config/career/config.json). When capture is true, queries gh for the
-// user's merged pull requests and closed issues since $CAREER_HOME/last-run, deduplicates by URL against
-// <folder>/inbox.md, appends candidate lines (never win lines) and updates $CAREER_HOME/last-run.
+// user's merged pull requests, closed issues and approving reviews with a comment on the user's pull requests since
+// $CAREER_HOME/last-run, deduplicates by URL against <folder>/inbox.md, appends candidate lines (never win or learning
+// lines) and updates $CAREER_HOME/last-run.
 // Does nothing when config is missing, capture is not true, gh is missing or signed out, or offline, and never fails
 // the session.
 import { spawnSync } from 'node:child_process';
-import { closeSync, constants, fstatSync, openSync, readFileSync, readSync, statSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import {
+  closeSync, constants, fchmodSync, fstatSync, lstatSync, openSync, readFileSync, readSync, renameSync, statSync,
+  unlinkSync, writeFileSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const GH_TIMEOUT_MS = 10_000;
+const GH_MAX_BUFFER = 16 * 1024 * 1024;
 const INBOX_HEADER = '# Inbox\n\n## Candidates\n\n';
 const URL_PATTERN = /^https?:\/\/[^\s()]+$/;
-const EXISTING_URL_PATTERN = /https?:\/\/[^\s)]+/g;
+// The URL a candidate line ends with; a URL quoted inside a line's text is no candidate.
+const CANDIDATE_URL_PATTERN = /\((https?:\/\/[^\s()]+)\)[ \t\r]*$/gm;
 const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
+const EXCERPT_CHARS = 120;
+// Reviewers who work on the repository; anyone else can approve a public pull request.
+const TRUSTED_ASSOCIATIONS = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+const REVIEWS_QUERY = `query($q: String!, $after: String) {
+  search(query: $q, type: ISSUE, first: 25, after: $after) {
+    pageInfo { hasNextPage endCursor }
+    nodes { ... on PullRequest { id title repository { nameWithOwner }
+      reviews(states: APPROVED, last: 25) {
+        pageInfo { hasPreviousPage startCursor }
+        nodes { url body submittedAt authorAssociation author { __typename } }
+      }
+    } }
+  }
+}`;
+const PR_REVIEWS_QUERY = `query($id: ID!, $before: String!) {
+  node(id: $id) { ... on PullRequest {
+    reviews(states: APPROVED, last: 50, before: $before) {
+      pageInfo { hasPreviousPage startCursor }
+      nodes { url body submittedAt authorAssociation author { __typename } }
+    }
+  } }
+}`;
 
 const isoSeconds = (date) => date.toISOString().replace(/\.\d{3}Z$/, 'Z');
 const cleanText = (value) => (typeof value === 'string' ? value.replace(/[\x00-\x1f\x7f]+/g, ' ').replace(/\s+/g, ' ').trim() : '');
@@ -50,19 +79,38 @@ function readConfig(configDir) {
   }
 }
 
+function parseStamp(raw, nowMs) {
+  const ts = Date.parse(raw);
+  return Number.isFinite(ts) && ts <= nowMs ? new Date(ts) : null;
+}
+
 function readLastRun(stampPath, now) {
   const fallback = new Date(now.getTime() - DAY_MS);
   let fd;
   try {
     fd = openSync(stampPath, constants.O_RDONLY | constants.O_NOFOLLOW);
   } catch (error) {
-    return error?.code === 'ENOENT' ? { ok: true, since: fallback } : { ok: false };
+    return error?.code === 'ENOENT'
+      ? { ok: true, exists: false, since: fallback, reviewsSince: fallback, hasReviewsPending: false }
+      : { ok: false };
   }
   try {
     if (!fstatSync(fd).isFile()) return { ok: false };
-    const ts = Date.parse(readFileSync(fd, 'utf8').trim());
-    if (Number.isFinite(ts) && ts <= now.getTime()) return { ok: true, since: new Date(ts) };
-    return { ok: true, since: fallback };
+    const lines = readFileSync(fd, 'utf8').split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+    const nowMs = now.getTime();
+    const since = lines[0] ? parseStamp(lines[0], nowMs) ?? fallback : fallback;
+    let reviewsSince = since;
+    let hasReviewsPending = false;
+    for (const line of lines.slice(1)) {
+      if (!line.startsWith('reviews=')) continue;
+      const parsed = parseStamp(line.slice('reviews='.length), nowMs);
+      if (parsed) {
+        reviewsSince = parsed;
+        hasReviewsPending = true;
+      }
+      break;
+    }
+    return { ok: true, exists: true, since, reviewsSince, hasReviewsPending };
   } finally {
     closeSync(fd);
   }
@@ -72,6 +120,7 @@ function ghSearch(args) {
   const run = spawnSync('gh', args, {
     encoding: 'utf8',
     timeout: GH_TIMEOUT_MS,
+    maxBuffer: GH_MAX_BUFFER,
     killSignal: 'SIGKILL',
     windowsHide: true,
   });
@@ -81,6 +130,77 @@ function ghSearch(args) {
     return Array.isArray(parsed) ? parsed : null;
   } catch {
     return null;
+  }
+}
+
+function ghGraphql(query, vars) {
+  const args = ['api', 'graphql', '-f', `query=${query}`];
+  for (const [key, value] of Object.entries(vars)) {
+    if (value !== undefined && value !== null) args.push('-f', `${key}=${value}`);
+  }
+  const run = spawnSync('gh', args, {
+    encoding: 'utf8',
+    timeout: GH_TIMEOUT_MS,
+    maxBuffer: GH_MAX_BUFFER,
+    killSignal: 'SIGKILL',
+    windowsHide: true,
+  });
+  if (run.error || run.status !== 0) return null;
+  try {
+    const parsed = JSON.parse(run.stdout);
+    if (Array.isArray(parsed?.errors) && parsed.errors.length > 0) return null;
+    return parsed?.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+function collectPrReviews(pr, since) {
+  const entries = [];
+  const seenCursors = new Set();
+  let connection = pr.reviews;
+  for (;;) {
+    for (const review of connection?.nodes ?? []) {
+      const body = cleanText(review?.body);
+      if (!body || review?.author?.__typename !== 'User' || !TRUSTED_ASSOCIATIONS.has(review.authorAssociation)) continue;
+      if (!(Date.parse(review.submittedAt) >= since)) continue;
+      const chars = Array.from(body);
+      const excerpt = chars.length > EXCERPT_CHARS ? `${chars.slice(0, EXCERPT_CHARS - 3).join('')}...` : body;
+      entries.push({ url: review.url, title: `"${excerpt}" on ${cleanText(pr.title)}`, closedAt: review.submittedAt, repository: pr.repository });
+    }
+    if (!connection?.pageInfo?.hasPreviousPage) return entries;
+    const before = connection.pageInfo.startCursor;
+    if (!pr.id || !before || seenCursors.has(before)) return null;
+    seenCursors.add(before);
+    const data = ghGraphql(PR_REVIEWS_QUERY, { id: pr.id, before });
+    const next = data?.node?.reviews;
+    if (!Array.isArray(next?.nodes)) return null;
+    connection = next;
+  }
+}
+
+// Approving reviews with a comment, by people who work on the repository, on the user's pull requests updated since
+// `sinceIso`, paginating both the pull request search and each pull request's review history.
+function ghReviews(sinceIso) {
+  const since = Date.parse(sinceIso);
+  const entries = [];
+  const seenCursors = new Set();
+  let after;
+  for (;;) {
+    const data = ghGraphql(REVIEWS_QUERY, { q: `is:pr author:@me updated:>=${sinceIso}`, after });
+    const search = data?.search;
+    if (!Array.isArray(search?.nodes)) return null;
+    for (const pr of search.nodes) {
+      if (!pr || typeof pr !== 'object') continue;
+      const prEntries = collectPrReviews(pr, since);
+      if (prEntries === null) return null;
+      entries.push(...prEntries);
+    }
+    if (!search.pageInfo?.hasNextPage) return entries;
+    const next = search.pageInfo.endCursor;
+    if (!next || seenCursors.has(next)) return null;
+    seenCursors.add(next);
+    after = next;
   }
 }
 
@@ -94,7 +214,7 @@ function readExistingInbox(inboxPath) {
   try {
     if (!fstatSync(fd).isFile()) return { ok: false };
     const text = readFileSync(fd, 'utf8');
-    return { ok: true, exists: true, urls: new Set(text.match(EXISTING_URL_PATTERN) ?? []) };
+    return { ok: true, exists: true, urls: new Set(Array.from(text.matchAll(CANDIDATE_URL_PATTERN), (match) => match[1])) };
   } finally {
     closeSync(fd);
   }
@@ -104,7 +224,8 @@ function appendCandidates(inboxPath, exists, lines) {
   const block = `${lines.join('\n')}\n`;
   if (!exists) {
     try {
-      const fd = openSync(inboxPath, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o644);
+      // Owner-only: the inbox quotes review comments, which can come from private repositories.
+      const fd = openSync(inboxPath, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
       try {
         writeFileSync(fd, `${INBOX_HEADER}${block}`);
         return;
@@ -115,9 +236,10 @@ function appendCandidates(inboxPath, exists, lines) {
       if (error?.code !== 'EEXIST') throw error;
     }
   }
-  const fd = openSync(inboxPath, constants.O_RDWR | constants.O_APPEND | constants.O_NOFOLLOW, 0o644);
+  const fd = openSync(inboxPath, constants.O_RDWR | constants.O_APPEND | constants.O_NOFOLLOW);
   try {
-    const { size } = fstatSync(fd);
+    const { size, mode } = fstatSync(fd);
+    if (process.platform !== 'win32' && (mode & 0o077) !== 0) fchmodSync(fd, 0o600);
     if (size === 0) {
       writeFileSync(fd, `${INBOX_HEADER}${block}`);
     } else {
@@ -130,12 +252,51 @@ function appendCandidates(inboxPath, exists, lines) {
   }
 }
 
-function writeLastRun(stampPath, nowIso) {
-  const fd = openSync(stampPath, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | constants.O_NOFOLLOW, 0o600);
+function writeLastRun(stampPath, now, reviewsSucceeded, reviewsSince) {
+  const existing = readLastRun(stampPath, new Date(Math.max(Date.now(), now.getTime())));
+  if (!existing.ok) return;
+  let finalSince = now;
+  if (existing.exists && existing.since.getTime() > finalSince.getTime()) finalSince = existing.since;
+
+  let pendingReviews = null;
+  if (reviewsSucceeded) {
+    if (existing.exists && existing.hasReviewsPending && existing.reviewsSince.getTime() > now.getTime()) {
+      pendingReviews = existing.reviewsSince;
+    }
+  } else {
+    const coveredByNewerSuccess = existing.exists && !existing.hasReviewsPending && existing.since.getTime() >= now.getTime();
+    if (!coveredByNewerSuccess) {
+      if (existing.exists && !existing.hasReviewsPending && existing.since.getTime() > reviewsSince.getTime()) {
+        pendingReviews = existing.since;
+      } else if (existing.exists && existing.hasReviewsPending && existing.reviewsSince.getTime() < reviewsSince.getTime()) {
+        pendingReviews = existing.reviewsSince;
+      } else {
+        pendingReviews = reviewsSince;
+      }
+    }
+  }
+
+  const content = pendingReviews ? `${isoSeconds(finalSince)}\nreviews=${isoSeconds(pendingReviews)}\n` : `${isoSeconds(finalSince)}\n`;
+  if (lstatSync(stampPath, { throwIfNoEntry: false })?.isSymbolicLink()) return;
+  const tmpPath = `${stampPath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
+  const fd = openSync(tmpPath, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
   try {
-    writeFileSync(fd, `${nowIso}\n`);
-  } finally {
+    writeFileSync(fd, content);
+  } catch (error) {
     closeSync(fd);
+    try { unlinkSync(tmpPath); } catch {}
+    throw error;
+  }
+  closeSync(fd);
+  try {
+    if (lstatSync(stampPath, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      unlinkSync(tmpPath);
+      return;
+    }
+    renameSync(tmpPath, stampPath);
+  } catch (error) {
+    try { unlinkSync(tmpPath); } catch {}
+    throw error;
   }
 }
 
@@ -174,7 +335,7 @@ function run() {
   const folder = expandHome(config.folder, home);
   if (!folder || !statSync(folder, { throwIfNoEntry: false })?.isDirectory()) return;
 
-  const now = new Date();
+  const now = new Date(Math.floor(Date.now() / 1000) * 1000);
   const nowIso = isoSeconds(now);
   const stampPath = join(configDir, 'last-run');
   const lastRun = readLastRun(stampPath, now);
@@ -185,6 +346,7 @@ function run() {
   if (!inbox.ok) return;
 
   const sinceIso = isoSeconds(lastRun.since);
+  const reviewsSinceIso = isoSeconds(lastRun.reviewsSince);
   const prs = ghSearch([
     'search', 'prs', '--author', '@me', '--merged', '--merged-at', `>=${sinceIso}`,
     '--limit', '100', '--json', 'url,title,closedAt,repository',
@@ -203,13 +365,16 @@ function run() {
   ]);
   if (authoredIssues === null) return;
 
+  // Keep PR and issue capture moving when the review query fails, and preserve the review window in last-run for retry.
+  const reviews = ghReviews(reviewsSinceIso);
+
   const lines = collectCandidates(
-    [['pr', prs], ['issue', assignedIssues], ['issue', authoredIssues]],
+    [['pr', prs], ['issue', assignedIssues], ['issue', authoredIssues], ['review', reviews ?? []]],
     inbox.urls,
     nowIso.slice(0, 10),
   );
   if (lines.length > 0) appendCandidates(inboxPath, inbox.exists, lines);
-  writeLastRun(stampPath, nowIso);
+  writeLastRun(stampPath, now, reviews !== null, lastRun.reviewsSince);
 }
 
 const args = process.argv.slice(2);
