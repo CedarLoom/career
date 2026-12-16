@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.2.0](https://github.com/CedarLoom/career/compare/v0.1.0...v0.2.0) (2026-12-16)
+
+
+### ⚠ BREAKING CHANGES
+
+* **skills:** cvault, criteria, goals, next steps, learnings and review packets ([#20](https://github.com/CedarLoom/career/issues/20))
+
+### Features
+
+* **skills:** cvault, criteria, goals, next steps, learnings and review packets ([#20](https://github.com/CedarLoom/career/issues/20)) ([100e11c](https://github.com/CedarLoom/career/commit/100e11cd8b6ee7f76bbf9914547036ee7d9af56b))
+
 ## 0.1.0 (2026-12-16)
 
 
