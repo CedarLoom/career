@@ -1,6 +1,6 @@
 ---
 name: career
-description: "Log your wins at work and draft digests from them, as plain Markdown files in a folder you pick."
+description: "Log your wins at work and draft digests and review packets from them, as plain Markdown files in a folder you pick."
 disable-model-invocation: true
 ---
 
@@ -15,6 +15,7 @@ Run `/career:career <mode>` (`$career <mode>` in Codex, `/career <mode>` in Anti
 - `digest [period]`: draft a digest of the wins of a month, a quarter or a date range.
 - `goals`: add goals with a measurable target and a due date, and show the progress on them.
 - `criteria [tag|gaps] [period]`: add review criteria, tag logged wins with them, or show the criteria with little or only claimed evidence.
+- `packet [self-review|promotion] [period]`: draft a self-review or a promotion case from the wins, criteria, goals and learnings.
 - `next`: suggest three to five concrete steps from the gaps, goals and recent wins; the steps the user picks become goals.
 
 Without a mode, run `log` when the user gives notes to record or nothing at all. Run `setup` first whenever the config below is missing.
@@ -36,7 +37,7 @@ Read the config before any mode. A missing config or `folder`: run `setup`.
 - `inbox.md`: optional candidate lines appended by the session-end hook, under `## Candidates`; never wins or learnings until confirmed in `log`.
 - `criteria.md`: the user's review criteria under `## Criteria`, one line each as `- <name>: <what it means>`, and under `## Tags` the lines that tie a logged win to a criterion.
 - `goals.md`: the user's goals under `## Goals`, one line each as `- <name>: <measurable target> [due:: YYYY-MM-DD] (set: YYYY-MM-DD)`.
-- `digests/<period>.md`: the digests, drafts derived from the wins; never the record.
+- `digests/<period>.md` and `digests/<period>-<self-review|promotion>.md`: the digests and packets, drafts derived from the record; never the record.
 
 A win line:
 

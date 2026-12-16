@@ -1,6 +1,6 @@
 # career
 
-career is a plugin for coding agents that logs your wins at work and drafts digests from them, as plain Markdown files in a folder you pick. It runs only when you type it, so it costs no context until then.
+career is a plugin for coding agents that logs your wins at work and drafts digests and review packets from them, as plain Markdown files in a folder you pick. It runs only when you type it, so it costs no context until then.
 
 It works on its own. When you also use [second-brain](https://github.com/CedarLoom/second-brain), setup can send your wins into its vault instead, through the `cvault` command of [@cedarloom/vault](https://github.com/CedarLoom/vault); nothing in career needs `cvault` otherwise.
 
@@ -50,6 +50,7 @@ Then start a new session.
 | `/career:career digest [period]` | `$career digest [period]` | `/career digest [period]` | Drafts a digest of a month, a quarter or a date range, by review criterion, and writes it after your yes |
 | `/career:career goals` | `$career goals` | `/career goals` | Adds goals with a measurable target and a due date, and shows the wins logged toward each |
 | `/career:career criteria [tag\|gaps] [period]` | `$career criteria [tag\|gaps] [period]` | `/career criteria [tag\|gaps] [period]` | Adds review criteria, tags logged wins with them after your yes, or shows the gaps: criteria with fewer than two wins or only claimed evidence |
+| `/career:career packet [self-review\|promotion] [period]` | `$career packet [self-review\|promotion] [period]` | `/career packet [self-review\|promotion] [period]` | Drafts a self-review or a promotion case from your wins, criteria, goals and learnings, and writes it to `digests/` after your yes |
 | `/career:career next` | `$career next` | `/career next` | Suggests three to five concrete steps from your gaps, goals and recent wins; the ones you pick become goals |
 
 The agent writes only what you said or a linked source holds, keeps your numbers as given, names people by role, and asks rather than guesses.
@@ -63,7 +64,7 @@ The agent writes only what you said or a linked source holds, keeps your numbers
   inbox.md             optional PR, issue and review candidates from the session-end hook
   criteria.md          your review criteria and the wins tagged with them
   goals.md             your goals, each with a measurable target and a due date
-  digests/2026-Q4.md   drafts derived from the wins
+  digests/2026-Q4.md   drafts derived from the wins: digests and packets
 ```
 
 A win is one line:

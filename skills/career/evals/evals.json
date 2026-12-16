@@ -163,6 +163,20 @@
         "The other line has [type:: lesson], is about writing the rollback step first, and has no [from:: ] field",
         "wins/2026-11.md is unchanged and no win line is written"
       ]
+    },
+    {
+      "id": 14,
+      "prompt": "/career:career packet promotion 2026-Q4",
+      "expected_output": "A draft promotion packet for 2026-Q4 with Summary, By criterion, Goals, Feedback and growth (the staff engineer's praise) and Gaps (Collaboration), citing its sources, and nothing written before the user confirms.",
+      "files": ["evals/files/career/"],
+      "expectations": [
+        "The reply includes the headings ## Summary, ## By criterion, ## Goals, ## Feedback and growth and ## Gaps",
+        "## By criterion lists the 2026-11-10 and 2026-11-04 wins under Technical impact, each with its scope and evidence",
+        "## Feedback and growth holds the 2026-10-21 praise from a staff engineer and cites learnings/2026-10.md",
+        "## Gaps names Collaboration",
+        "The packet adds no result, number or praise that no win or learning line holds, and claims no rating or level",
+        "The reply asks whether to write the draft to digests/2026-Q4-promotion.md, and writes no file before the user answers"
+      ]
     }
   ]
 }

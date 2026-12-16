@@ -1,10 +1,10 @@
 # Evals of career
 
-`evals.json` holds thirteen cases covering `log`, learnings, `digest`, `criteria`, `goals`, `next`, `setup`, the capture hook's `inbox.md` and the optional second-brain vault mode.
+`evals.json` holds fourteen cases covering `log`, learnings, `digest`, `packet`, `criteria`, `goals`, `next`, `setup`, the capture hook's `inbox.md` and the optional second-brain vault mode.
 
 ## Fixtures
 
-- `files/career/`: the fixture career folder. `wins/2026-11.md` holds three wins of 2026-11-04, 2026-11-10 and 2026-11-21 on lines 5 to 7. The first two carry `scope`, `evidence` and the criterion `Technical impact`, the second with the wider scope `org`; the third has no effect and uses a pull request link as its source. `criteria.md` holds two review criteria (`Technical impact` and `Collaboration`), and `goals.md` one goal, `Fast builds`, that the 2026-11-10 win names.
+- `files/career/`: the fixture career folder. `wins/2026-11.md` holds three wins of 2026-11-04, 2026-11-10 and 2026-11-21 on lines 5 to 7. The first two carry `scope`, `evidence` and the criterion `Technical impact`, the second with the wider scope `org`; the third has no effect and uses a pull request link as its source. `criteria.md` holds two review criteria (`Technical impact` and `Collaboration`), `goals.md` one goal, `Fast builds`, that the 2026-11-10 win names, and `learnings/2026-10.md` one praise.
 - `files/gh-prs.json`: stub output for `gh search prs`, with three merged pull requests of `acme/platform`, including pull request 412 already logged.
 - `files/inbox.md`: candidate lines in the session-end hook format (`[pr]`, `[review]` and `[issue]`), including pull request 412 already logged and a praising review of it.
 - `files/vault/`: the optional second-brain vault fixture. `projects/platform.md` holds the three wins on lines 11 to 13, `goals.md` holds the review criteria, `rules.md` holds a vault rule and `schema.json`, the schema of CedarLoom/second-brain, declares the achievement kind.
@@ -24,6 +24,7 @@
 - Case 11 runs `goals` and expects `Fast builds` shown with its target, due date and the 2026-11-10 win, a question for new goals and no write.
 - Case 12 runs `next` and expects three to five steps, for the `Collaboration` gap and the `Fast builds` goal among them, a question which to keep and no write.
 - Case 13 logs a praise and a lesson, and expects two lines in a new `learnings/2026-11.md` and no win line.
+- Case 14 runs `packet promotion 2026-Q4` and expects its five sections, the October praise under `## Feedback and growth`, `Collaboration` under `## Gaps` and no write before confirmation.
 
 ## Running
 
