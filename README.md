@@ -81,7 +81,7 @@ A lesson, praise or feedback you received is a learning, one line in `learnings/
 - 2026-11-12 Clear write-up of the cache design [type:: praise] [from:: a staff engineer] (source: chat)
 ```
 
-The fields are the Dataview inline fields that [Obsidian](https://obsidian.md/) reads, so the folder opens as an Obsidian vault. Writes to wins, learnings, criteria, goals and digests only add: no line or file is changed or deleted. `log` removes handled candidate lines from `inbox.md`. The config is `config.json` in `$CAREER_HOME`, by default `~/.config/career/`, alongside `last-run` when capture is on.
+The fields are the Dataview inline fields that [Obsidian](https://obsidian.md/) reads, so the folder opens as an Obsidian vault. Writes to wins, learnings, criteria, goals and digests only add: no line or file is changed or deleted. `log` removes handled candidate lines from `inbox.md`. The config is `config.json` in `$CAREER_HOME`, by default `~/.config/career/`, alongside `last-run` when capture is on, and `capture.lock` while a capture runs.
 
 ## Session-end capture
 

@@ -158,8 +158,8 @@ test('does nothing when capture is false or omitted', () => {
   assert.equal(existsSync(join(ctx.careerHome, 'last-run')), false);
 });
 
-function runCapture(ctx, args = ['--host', 'claude-code'], extraEnv) {
-  return runHook(ctx, [...args, '--capture'], extraEnv);
+function runCapture(ctx, args = ['--host', 'claude-code'], extraEnv, stdin) {
+  return runHook(ctx, [...args, '--capture'], extraEnv, stdin);
 }
 
 async function waitFor(ready) {
@@ -629,18 +629,15 @@ test('each host manifest command runs hooks/hook.mjs end-to-end and skips Antigr
     await waitForInbox(ctx, `PR via ${host}`);
   }
 
-  // Antigravity subagent stop must skip gh and still allow stopping.
+  // Antigravity subagent stop must skip gh and still allow stopping; the capture, which gets the payload, skips it too.
   const subCtx = makeEnv();
   writeFileSync(join(subCtx.careerHome, 'config.json'), JSON.stringify({ folder: subCtx.folder, capture: true }));
-  const subRes = runHook(
-    subCtx,
-    ['--host', 'antigravity'],
-    {},
-    JSON.stringify({ hookEventName: 'Stop', conversationId: 'sub-1', rootConversationId: 'root-1' }),
-  );
+  const subPayload = JSON.stringify({ hookEventName: 'Stop', conversationId: 'sub-1', rootConversationId: 'root-1' });
+  assert.equal(runCapture(subCtx, ['--host', 'antigravity'], {}, subPayload).status, 0);
+  assert.deepEqual(readCalls(subCtx.log), []);
+  const subRes = runHook(subCtx, ['--host', 'antigravity'], {}, subPayload);
   assert.equal(subRes.status, 0);
   assert.equal(subRes.stdout, '{"decision":"stop"}');
-  assert.deepEqual(readCalls(subCtx.log), []);
 });
 
 test('refuses symlinked inbox.md, rejects relative folder and flattens multiline titles', () => {

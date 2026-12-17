@@ -10,15 +10,15 @@
 import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
-  closeSync, constants, fchmodSync, fstatSync, lstatSync, openSync, readFileSync, readSync, renameSync, statSync,
-  unlinkSync, writeFileSync,
+  closeSync, constants, fchmodSync, fstatSync, futimesSync, lstatSync, openSync, readFileSync, readSync, renameSync,
+  statSync, unlinkSync, writeFileSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ANTIGRAVITY_GAP_MS = 5 * 60_000;
-// A capture lock this old belongs to a capture that crashed.
+// A capture renews its lock after each saved window: a lock this old belongs to a capture that crashed.
 const LOCK_STALE_MS = 15 * 60_000;
 const GH_TIMEOUT_MS = 10_000;
 // gh search reads at most 100 items per request inside its timeout; a full answer may have cut some.
@@ -376,6 +376,20 @@ function collectCandidates(groups, seenUrls, fallbackDate) {
   return items.map((item) => item.line);
 }
 
+// Takes a stale lock away; false when another capture took or renewed it first, which then keeps it.
+function removeStaleLock(path, stale) {
+  const moved = `${path}.${process.pid}`;
+  renameSync(path, moved);
+  const taken = lstatSync(moved);
+  if (taken.dev === stale.dev && taken.ino === stale.ino) {
+    unlinkSync(moved);
+    return true;
+  }
+  renameSync(moved, path);
+  return false;
+}
+
+// Runs capture(renew) while holding the lock at `path`; does nothing while another capture holds it.
 function withCaptureLock(path, capture) {
   let fd;
   try {
@@ -383,14 +397,16 @@ function withCaptureLock(path, capture) {
   } catch (error) {
     if (error.code !== 'EEXIST') throw error;
     const lock = lstatSync(path);
-    if (!lock.isFile() || Date.now() - lock.mtimeMs <= LOCK_STALE_MS) return;
-    unlinkSync(path);
+    if (!lock.isFile() || Date.now() - lock.mtimeMs <= LOCK_STALE_MS || !removeStaleLock(path, lock)) return;
     fd = openSync(path, 'wx', 0o600);
   }
 
   try {
     writeFileSync(fd, String(process.pid));
-    capture();
+    capture(() => {
+      const now = new Date();
+      futimesSync(fd, now, now);
+    });
   } finally {
     const owned = fstatSync(fd);
     closeSync(fd);
@@ -399,7 +415,7 @@ function withCaptureLock(path, capture) {
   }
 }
 
-function run(configDir, home) {
+function run(configDir, home, payload, renewLock) {
   const config = readConfig(configDir);
   if (!config || config.capture !== true) return;
 
@@ -413,11 +429,14 @@ function run(configDir, home) {
   // Antigravity has no session end and runs this on Stop, after every turn: one capture in ANTIGRAVITY_GAP_MS is enough.
   if (host === 'antigravity' && lastRun.exists && now.getTime() - lastRun.since.getTime() < ANTIGRAVITY_GAP_MS) return;
 
+  // The host's session-end budget would end the searches: a detached copy of this hook runs them, with the payload.
   if (!isCapture) {
     const child = spawn(process.execPath, [process.argv[1], '--host', host, '--capture'], {
-      detached: true, stdio: 'ignore', env: process.env,
+      detached: true, stdio: ['pipe', 'ignore', 'ignore'],
     });
     child.on('error', () => {});
+    child.stdin.on('error', () => {});
+    child.stdin.end(JSON.stringify(payload));
     child.unref();
     return;
   }
@@ -436,6 +455,7 @@ function run(configDir, home) {
     if (lines.length > 0) appendCandidates(inboxPath, exists, lines);
     exists ||= lines.length > 0;
     writeLastRun(stampPath, to, false, lastRun.reviewsSince);
+    renewLock();
     captured = to;
   }
   if (captured === null) return;
@@ -458,19 +478,17 @@ const host = args[0] === '--host' ? args[1] : undefined;
 const isCapture = args.includes('--capture');
 
 function main() {
-  if (!isCapture) {
-    const payload = readPayload();
-    const sessionId = payload.conversationId ?? payload.conversation_id ?? payload.sessionId ?? payload.session_id;
-    if (payload.rootConversationId && payload.rootConversationId !== sessionId) return;
-  }
+  const payload = readPayload();
+  const sessionId = payload.conversationId ?? payload.conversation_id ?? payload.sessionId ?? payload.session_id;
+  if (payload.rootConversationId && payload.rootConversationId !== sessionId) return;
 
   const home = homedir();
   const rawHome = process.env.CAREER_HOME?.trim();
   const configDir = rawHome ? expandHome(rawHome, home) : join(home, '.config', 'career');
   if (!configDir) return;
 
-  if (isCapture) withCaptureLock(join(configDir, 'capture.lock'), () => run(configDir, home));
-  else run(configDir, home);
+  if (isCapture) withCaptureLock(join(configDir, 'capture.lock'), (renewLock) => run(configDir, home, payload, renewLock));
+  else run(configDir, home, payload);
 }
 
 try {
