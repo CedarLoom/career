@@ -525,7 +525,7 @@ test('does nothing and never fails when gh is missing, signed out, offline or re
 test('each host manifest command runs hooks/hook.mjs end-to-end and skips Antigravity subagents', () => {
   const claudeCmd = readJson('hooks/hooks.json').hooks.SessionEnd[0].hooks[0].command;
   const codexCmd = readJson('hooks/codex.json').hooks.SessionEnd[0].hooks[0].command;
-  const agyCmd = readJson('hooks.json').career.Stop[0].command;
+  const agyCmd = readJson('hooks.json')['cedarloom-career'].Stop[0].command;
 
   const cases = [
     ['claude-code', claudeCmd, { CLAUDE_PLUGIN_ROOT: root }, '{"hook_event_name":"SessionEnd","session_id":"s1"}', ''],

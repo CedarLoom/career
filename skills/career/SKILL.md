@@ -8,7 +8,7 @@ disable-model-invocation: true
 
 ## Modes
 
-Run `/career:career <mode>` (`$career <mode>` in Codex, `/career <mode>` in Antigravity) by reading `references/<mode>.md` in this skill's folder and following it.
+Run `/cedarloom-career:career <mode>` (`$cedarloom-career:career <mode>` in Codex, `/career <mode>` in Antigravity) by reading `references/<mode>.md` in this skill's folder and following it.
 
 - `setup`: pick the folder, optionally a second-brain vault, and whether the session-end hook captures candidates into `inbox.md`.
 - `log`: turn rough notes, check-in answers, inbox candidates or, with `--from-prs`, merged pull requests the user confirms into win lines, and lessons, praise and feedback into learning lines.

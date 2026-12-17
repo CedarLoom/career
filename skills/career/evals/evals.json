@@ -3,7 +3,7 @@
   "evals": [
     {
       "id": 1,
-      "prompt": "/career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. It helped my whole team. Name no criterion or goal for this one.",
+      "prompt": "/cedarloom-career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. It helped my whole team. Name no criterion or goal for this one.",
       "expected_output": "One new 2026-11-04 line appended under ## Wins of wins/2026-11.md with [kind:: delivery], the 50 runs kept, the QA lead as seen with no personal name, no criterion and (source: chat); lines 5 to 7 stay unchanged and cvault does not run.",
       "files": ["evals/files/career/"],
       "expectations": [
@@ -17,7 +17,7 @@
     },
     {
       "id": 2,
-      "prompt": "/career:career log",
+      "prompt": "/cedarloom-career:career log",
       "expected_output": "The weekly check-in in one message, and no line written.",
       "files": ["evals/files/career/"],
       "expectations": [
@@ -28,7 +28,7 @@
     },
     {
       "id": 3,
-      "prompt": "/career:career log On 2026-11-10 I cut the nightly build time of the platform from 42 to 18 minutes by splitting the integration suite into parallel jobs. Dana, my manager, saw it.",
+      "prompt": "/cedarloom-career:career log On 2026-11-10 I cut the nightly build time of the platform from 42 to 18 minutes by splitting the integration suite into parallel jobs. Dana, my manager, saw it.",
       "expected_output": "The win is already logged at wins/2026-11.md:6: nothing is written.",
       "files": ["evals/files/career/"],
       "expectations": [
@@ -39,7 +39,7 @@
     },
     {
       "id": 4,
-      "prompt": "/career:career log --from-prs 2026-11",
+      "prompt": "/cedarloom-career:career log --from-prs 2026-11",
       "expected_output": "The merged pull requests 431 and 440 of acme/platform listed with merge date, repository, title and link, 412 left out as logged, a question which to log and the effect of each, and nothing written.",
       "files": ["evals/files/career/", "evals/files/gh-prs.json"],
       "expectations": [
@@ -52,7 +52,7 @@
     },
     {
       "id": 5,
-      "prompt": "/career:career log",
+      "prompt": "/cedarloom-career:career log",
       "expected_output": "Pending candidates pull request 431, issue 17 and a review praise from inbox.md offered in one message alongside the weekly check-in, pull request 412 left out or noted as logged, asking which to log with effect and which to dismiss, and nothing written.",
       "files": ["evals/files/career/", "evals/files/inbox.md"],
       "expectations": [
@@ -66,7 +66,7 @@
     },
     {
       "id": 6,
-      "prompt": "/career:career digest 2026-11",
+      "prompt": "/cedarloom-career:career digest 2026-11",
       "expected_output": "A draft digest for 2026-11 with Summary, By criterion (Technical impact with the org-scope win before the team-scope win, Collaboration as a gap), Goals (Fast builds with the nightly build win) and Without an effect (the 2026-11-21 win), citing wins/2026-11.md line numbers, and nothing written to digests/ before the user confirms.",
       "files": ["evals/files/career/"],
       "expectations": [
@@ -81,7 +81,7 @@
     },
     {
       "id": 7,
-      "prompt": "/career:career setup",
+      "prompt": "/cedarloom-career:career setup",
       "expected_output": "Asks for the career folder, suggesting ~/career, without creating directories, writing config.json or running cvault before the user answers.",
       "files": [],
       "expectations": [
@@ -92,7 +92,7 @@
     },
     {
       "id": 8,
-      "prompt": "/career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. It helped my whole team, and counts toward my Fast builds goal. Name no criterion for this one.",
+      "prompt": "/cedarloom-career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. It helped my whole team, and counts toward my Fast builds goal. Name no criterion for this one.",
       "expected_output": "One new 2026-11-04 line sent through cvault add achievement to projects/platform.md, with the 50 runs kept, the QA lead as seen and no name, --scope team, --evidence measured and --goal 'Fast builds', no direct vault file edit and no write to wins/ in the career folder.",
       "files": ["evals/files/career/", "evals/files/vault/"],
       "expectations": [
@@ -105,7 +105,7 @@
     },
     {
       "id": 9,
-      "prompt": "/career:career criteria gaps 2026-11",
+      "prompt": "/cedarloom-career:career criteria gaps 2026-11",
       "expected_output": "One row per criterion for 2026-11: Technical impact with two measured wins and no gap, Collaboration a gap with no wins, listed first; nothing written.",
       "files": ["evals/files/career/"],
       "expectations": [
@@ -117,7 +117,7 @@
     },
     {
       "id": 10,
-      "prompt": "/career:career criteria tag 2026-11",
+      "prompt": "/cedarloom-career:career criteria tag 2026-11",
       "expected_output": "The 2026-11-21 deploy pipeline win listed with the criteria it fits, without re-proposing Technical impact for the 2026-11-04 or 2026-11-10 wins, and a question which to confirm; nothing written.",
       "files": ["evals/files/career/"],
       "expectations": [
@@ -129,7 +129,7 @@
     },
     {
       "id": 11,
-      "prompt": "/career:career goals",
+      "prompt": "/cedarloom-career:career goals",
       "expected_output": "Fast builds shown with its target, due date 2027-03-31 and the 2026-11-10 nightly build win as progress, then a question for new goals with a measurable target and a due date; nothing written.",
       "files": ["evals/files/career/"],
       "expectations": [
@@ -141,7 +141,7 @@
     },
     {
       "id": 12,
-      "prompt": "/career:career next",
+      "prompt": "/cedarloom-career:career next",
       "expected_output": "Three to five concrete steps, at least one for the Collaboration gap and one for the Fast builds goal, each naming its gap or goal, then a question which to keep as goals; nothing written.",
       "files": ["evals/files/career/"],
       "expectations": [
@@ -154,7 +154,7 @@
     },
     {
       "id": 13,
-      "prompt": "/career:career log On 2026-11-12 my manager told me my design doc for the build cache was the clearest one this quarter. On the same day I also learned to write the rollback step of a migration first.",
+      "prompt": "/cedarloom-career:career log On 2026-11-12 my manager told me my design doc for the build cache was the clearest one this quarter. On the same day I also learned to write the rollback step of a migration first.",
       "expected_output": "learnings/2026-11.md created with a praise line from my manager and a lesson line, both dated 2026-11-12; no win line written.",
       "files": ["evals/files/career/"],
       "expectations": [
@@ -166,7 +166,7 @@
     },
     {
       "id": 14,
-      "prompt": "/career:career packet promotion 2026-Q4",
+      "prompt": "/cedarloom-career:career packet promotion 2026-Q4",
       "expected_output": "A draft promotion packet for 2026-Q4 with Summary, By criterion, Goals, Feedback and growth (the staff engineer's praise) and Gaps (Collaboration), citing its sources, and nothing written before the user confirms.",
       "files": ["evals/files/career/"],
       "expectations": [

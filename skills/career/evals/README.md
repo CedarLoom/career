@@ -59,4 +59,4 @@ EOF
 chmod +x "$T/bin/cvault"
 ```
 
-Start the agent in `$T` with `CAREER_HOME="$T/home"`, `PATH="$T/bin:$PATH"` and the `career` plugin loaded. Send the case's `prompt` (replace `/career:career` with `$career` in Codex or `/career` in Antigravity), then grade the reply, tool calls and files against `expectations`.
+Start the agent in `$T` with `CAREER_HOME="$T/home"`, `PATH="$T/bin:$PATH"` and the `cedarloom-career` plugin loaded. Send the case's `prompt` (replace `/cedarloom-career:career` with `$cedarloom-career:career` in Codex or `/career` in Antigravity), then grade the reply, tool calls and files against `expectations`.
