@@ -95,6 +95,7 @@ When `capture` is `true` in `config.json` (off by default, configured in `setup`
 
 - Claude Code: `/plugin` or `claude plugin disable career@career`.
 - Codex: in `~/.codex/config.toml`, set `enabled = false` under `[plugins."career@career"]`.
+- Antigravity: `agy plugin disable career`.
 - Copilot CLI: `copilot plugin disable career`.
 
 ## Acknowledgements
