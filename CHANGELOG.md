@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.1](https://github.com/CedarLoom/career/compare/v0.3.0...v0.3.1) (2026-12-17)
+
+
+### Documentation
+
+* final pass docs for the README ([#26](https://github.com/CedarLoom/career/issues/26)) ([c56e774](https://github.com/CedarLoom/career/commit/c56e774305658055257d149daee7f724720cd386))
+
 ## [0.3.0](https://github.com/CedarLoom/career/compare/v0.2.0...v0.3.0) (2026-12-17)
 
 

@@ -1,6 +1,6 @@
 {
   "name": "career",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Logs your wins at work and drafts digests and review packets from them, as plain Markdown files in a folder you pick.",
   "author": {
     "name": "CedarLoom",
