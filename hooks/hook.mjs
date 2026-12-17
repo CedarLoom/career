@@ -20,6 +20,9 @@ const ANTIGRAVITY_GAP_MS = 5 * 60_000;
 const GH_TIMEOUT_MS = 10_000;
 // gh search reads at most 100 items per request inside its timeout; a full answer may have cut some.
 const SEARCH_LIMIT = 100;
+// A full one-second window is read whole: gh pages up to GitHub's 1,000 results of one search, in a longer timeout.
+const SECOND_LIMIT = 1000;
+const SECOND_TIMEOUT_MS = 60_000;
 const SEARCH_FIELDS = 'url,title,closedAt,repository';
 // The searches of one window: merged pull requests, closed issues assigned to the user and closed issues the user opened.
 const SEARCHES = [
@@ -127,10 +130,10 @@ function readLastRun(stampPath, now) {
   }
 }
 
-function ghSearch(args) {
+function ghSearch(args, timeout = GH_TIMEOUT_MS) {
   const run = spawnSync('gh', args, {
     encoding: 'utf8',
-    timeout: GH_TIMEOUT_MS,
+    timeout,
     maxBuffer: GH_MAX_BUFFER,
     killSignal: 'SIGKILL',
     windowsHide: true,
@@ -145,7 +148,8 @@ function ghSearch(args) {
 }
 
 // The items closed or merged from `since` to `now`, window by window from the oldest on: a window whose answer is full,
-// which may have cut items, is searched again over its earlier half, down to one second. Yields each finished window's
+// which may have cut items, is searched again over its earlier half, down to one second, and a full second is read with
+// gh's paging up to GitHub's cap of 1,000 results. Yields each finished window's
 // groups and end, and stops at the first failed search, so the caller can keep every window finished before it.
 function* captureWindows(since, now) {
   let from = since;
@@ -157,8 +161,18 @@ function* captureWindows(since, now) {
         ghSearch([...args, qualifier, `${isoSeconds(from)}..${isoSeconds(to)}`, '--limit', String(SEARCH_LIMIT), '--json', SEARCH_FIELDS]),
       );
       if (found.some((items) => items === null)) return;
-      // shortcut: more than 100 items of one search in one second keeps the first 100; split by repository if that happens.
-      if (found.every((items) => items.length < SEARCH_LIMIT) || to.getTime() === from.getTime()) break;
+      if (found.every((items) => items.length < SEARCH_LIMIT)) break;
+      if (to.getTime() === from.getTime()) {
+        const second = `${isoSeconds(from)}..${isoSeconds(to)}`;
+        found = SEARCHES.map(([, args, qualifier], index) =>
+          found[index].length < SEARCH_LIMIT
+            ? found[index]
+            : ghSearch([...args, qualifier, second, '--limit', String(SECOND_LIMIT), '--json', SEARCH_FIELDS], SECOND_TIMEOUT_MS),
+        );
+        // A second that could not be read whole stays pending for the next run.
+        if (found.some((items) => items === null)) return;
+        break;
+      }
       to = new Date(from.getTime() + Math.floor((to.getTime() - from.getTime()) / 2000) * 1000);
     }
     yield { groups: SEARCHES.map(([kind], index) => [kind, found[index]]), to };

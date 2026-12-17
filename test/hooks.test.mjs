@@ -672,6 +672,24 @@ test('keeps the windows captured before a failed search and starts the next run 
   assert.equal(readFileSync(join(ctx.folder, 'inbox.md'), 'utf8').match(/ \[pr\] /g)?.length, 80);
 });
 
+test('reads a second with more than 100 merges whole', () => {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  const since = Math.floor(Date.now() / 1000) * 1000 - 3_600_000;
+  const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  writeFileSync(join(ctx.careerHome, 'last-run'), `${iso(since)}\n`);
+  const prs = Array.from({ length: 120 }, (_, index) => ({
+    url: `https://github.com/acme/web/pull/${1000 + index}`,
+    title: `Change ${index}`,
+    closedAt: iso(since + 1_800_000),
+    repository: { nameWithOwner: 'acme/web' },
+  }));
+  writeFileSync(ctx.fixturesPath, JSON.stringify({ prs, assignedIssues: [], authoredIssues: [] }));
+  const res = runHook(ctx, undefined, { GH_STUB_WINDOWS: '1' });
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(readFileSync(join(ctx.folder, 'inbox.md'), 'utf8').match(/ \[pr\] /g)?.length, 120);
+});
+
 test('dates a candidate by the local date of its close, as log --from-prs does', () => {
   const ctx = makeEnv();
   writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
