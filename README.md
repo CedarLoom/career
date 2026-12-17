@@ -4,8 +4,6 @@
 
 career is a plugin for coding agents that logs your wins at work and drafts digests and review packets from them, as plain Markdown files in a folder you pick. It runs only when you type it, so it costs no context until then.
 
-It works on its own. When you also use [second-brain](https://github.com/CedarLoom/second-brain), setup can send your wins into its vault instead, through the `cvault` command of [@cedarloom/vault](https://github.com/CedarLoom/vault); nothing in career needs `cvault` otherwise.
-
 ## Install
 
 ### Claude Code
@@ -47,7 +45,7 @@ Then start a new session.
 
 | Claude Code, Copilot CLI | Codex | Antigravity | Does |
 |---|---|---|---|
-| `/cedarloom-career:career setup` | `$cedarloom-career:career setup` | `/career setup` | Picks the folder, suggesting `~/career`, your review criteria through `criteria`, an optional second-brain vault and whether to turn on session-end capture (`capture`, off by default) |
+| `/cedarloom-career:career setup` | `$cedarloom-career:career setup` | `/career setup` | Picks the folder, suggesting `~/career`, your review criteria through `criteria` and whether to turn on session-end capture (`capture`, off by default) |
 | `/cedarloom-career:career log [notes]` | `$cedarloom-career:career log [notes]` | `/career log [notes]` | Logs your wins, and your lessons, praise and feedback as learnings, from your notes, pending candidates in `inbox.md` or, without notes, a short check-in. `--from-prs [period]` lists your merged pull requests with `gh` and logs those you pick, with the effect you give |
 | `/cedarloom-career:career digest [period]` | `$cedarloom-career:career digest [period]` | `/career digest [period]` | Drafts a digest of a month, a quarter or a date range, by review criterion, and writes it after your yes |
 | `/cedarloom-career:career goals` | `$cedarloom-career:career goals` | `/career goals` | Adds goals with a measurable target and a due date, and shows the wins logged toward each |
