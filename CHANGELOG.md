@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/CedarLoom/career/compare/v0.2.0...v0.3.0) (2026-12-17)
+
+
+### Features
+
+* **skills:** write scope, evidence and goal in vault mode ([#24](https://github.com/CedarLoom/career/issues/24)) ([e196d39](https://github.com/CedarLoom/career/commit/e196d39de4dfb38ce1632f03e70bb5d1f2dc0295))
+
 ## [0.2.0](https://github.com/CedarLoom/career/compare/v0.1.0...v0.2.0) (2026-12-16)
 
 
