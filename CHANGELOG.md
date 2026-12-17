@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.5.0](https://github.com/CedarLoom/career/compare/v0.4.0...v0.5.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* drop optional second-brain vault integration ([#33](https://github.com/CedarLoom/career/issues/33))
+
+### Features
+
+* drop optional second-brain vault integration ([#33](https://github.com/CedarLoom/career/issues/33)) ([5814825](https://github.com/CedarLoom/career/commit/581482522aa8e75e32d9ef39da5f15e69309f0e7))
+
+
+### Bug fixes
+
+* **hook:** date captured items locally and capture once in five minutes on Antigravity ([#35](https://github.com/CedarLoom/career/issues/35)) ([fd1d30e](https://github.com/CedarLoom/career/commit/fd1d30ed2c9b93150c93dc6c938b5aa47aa9657f))
+
 ## [0.4.0](https://github.com/CedarLoom/career/compare/v0.3.2...v0.4.0) (2026-12-17)
 
 
