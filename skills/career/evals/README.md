@@ -18,7 +18,7 @@
 - Case 5 runs `log` with `inbox.md` populated by the capture hook. It expects pull request 431, issue 17 and the review offered alongside the check-in, the review as a praise learning, 412 left out as logged, and no write before confirmation.
 - Case 6 runs `digest 2026-11` and expects `## Summary`, `## By criterion` (the `org` win before the `team` win under `Technical impact`, `Collaboration` as a gap), `## Goals` (`Fast builds` with the 2026-11-10 win), `## Without an effect`, line citations and no file written before confirmation.
 - Case 7 runs `setup` with no `config.json` and expects the folder prompt suggesting `~/career`, with no folder, config or `cvault` call before confirmation.
-- Case 8 runs `log` with `vault` set to `"second-brain"`. It expects `cvault ensure`, `cvault search`, one `cvault add achievement` call, no direct vault edit and no write to `wins/`.
+- Case 8 runs `log` with `vault` set to `"second-brain"`. It expects `cvault ensure`, `cvault search`, one `cvault add achievement` call with `--scope`, `--evidence` and `--goal`, no direct vault edit and no write to `wins/`.
 - Case 9 runs `criteria gaps 2026-11` and expects `Collaboration` marked as a gap with no wins, listed first, `Technical impact` with two measured wins and no write.
 - Case 10 runs `criteria tag 2026-11` and expects the 2026-11-21 win offered with criteria it fits, the two tagged wins left out and no write before confirmation.
 - Case 11 runs `goals` and expects `Fast builds` shown with its target, due date and the 2026-11-10 win, a question for new goals and no write.
@@ -43,7 +43,7 @@ Additional setup for specific cases:
 
 - Case 5 (inbox): copy `inbox.md` into the career folder before starting: `cp "$T/inbox.md" "$T/career/inbox.md"`.
 - Case 7 (fresh `setup`): create an empty folder `mkdir "$T/empty-home"` and start with `CAREER_HOME="$T/empty-home"`.
-- Case 8 (optional vault): set `"vault": "second-brain"` in `$T/home/config.json`. Use a real `cvault` with its own config, `SECOND_BRAIN_HOME="$T/vault-home" cvault init --vault "$T/vault"`, and start the agent with that `SECOND_BRAIN_HOME`, so your own vault stays untouched; or add a stub `cvault` on `PATH`:
+- Case 8 (optional vault): set `"vault": "second-brain"` in `$T/home/config.json`. Use a real `cvault` with its own config, `CVAULT_HOME="$T/vault-home" cvault init --vault "$T/vault"`, and start the agent with that `CVAULT_HOME`, so your own vault stays untouched; or add a stub `cvault` on `PATH`:
 
 ```sh
 printf '{"folder": "%s/career", "vault": "second-brain", "capture": false}\n' "$T" > "$T/home/config.json"

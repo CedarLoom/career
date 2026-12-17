@@ -25,7 +25,7 @@ A lesson, a praise or a feedback the user received gets a learning line by [Lear
    - `seen`: each person who saw it, by the role the notes give, such as "my manager", else "a colleague".
    - `scope`: how far the win reached, as the notes say: `self`, `team`, `org` or `company`. Notes that do not say get one proposed in step 4.
    - `evidence`: `measured` when the effect holds a number the user gave, else `observed` when someone saw it, else `claimed`.
-   - `goal`: each goal of step 1 the win serves, proposed in step 4.
+   - `goal`: each goal of step 1 the win serves (at most one with second-brain), as the notes name it, else proposed in step 4.
    - `criterion`: each criterion of step 1 the win fits, proposed in step 4.
    - source: a link to the work when the notes give one, else `chat`.
 
@@ -33,16 +33,14 @@ A lesson, a praise or a feedback the user received gets a learning line by [Lear
 3. Find each draft's win among the logged ones: the lines of `wins/<YYYY-MM>.md` for its month, or with second-brain `cvault search "<year of the date>" --kind achievement --since <date> --until <date> --limit 9999 --json` (exit 1: no win; exit 2: show the message and stop). For a draft without a date, look for one or two key words of its text, with second-brain by `cvault search '<words>' --kind achievement --json` without dates, the words quoted as in step 5. With second-brain, read each hit's line in its note, with its `(source: ...)`, which the search result leaves out.
    - A logged line records the same event when it tells of the same thing that happened, or when its source is the same link. Another thing that happened on that date is another event, and so is a line whose source is another link. When unsure, the draft is new.
    - For the same event, write nothing: tell the user where the win is, and name each field the draft holds that the line lacks. This mode changes no logged line.
-4. Ask at most two follow-up questions in all, in one message, for the new drafts alone. Ask for what they lack, in this order: the date, the effect, the user's own part, who saw it. When there is a question or a proposal to confirm, the same message shows each draft's `evidence`, the proposed `scope` of each draft whose notes give none, the proposed criteria and, without second-brain, the proposed goals, for the user to confirm. With none, go on to step 5, which shows each line as written. A draft still without a date gets today's, and its text ends with "(date unsure)". Check each draft that got its date here again as in step 3, before step 5 writes it.
+4. Ask at most two follow-up questions in all, in one message, for the new drafts alone. Ask for what they lack, in this order: the date, the effect, the user's own part, who saw it. When there is a question or a proposal to confirm, the same message shows each draft's `evidence`, the proposed `scope` of each draft whose notes give none, the proposed criteria and the proposed goals, for the user to confirm. With none, go on to step 5, which shows each line as written. A draft still without a date gets today's, and its text ends with "(date unsure)". Check each draft that got its date here again as in step 3, before step 5 writes it.
 5. Write each remaining draft:
    - In the folder: add its line under `## Wins` in `wins/<YYYY-MM>.md` of its date, in the shape of [The folder](../SKILL.md#the-folder), the fields in the order of step 2, each `[field:: value]`, a field with two values written twice, and ` (source: <source>)` last. A value holds no `[`, `]` or `::`: rephrase it, or ask the user.
-   - With second-brain: one command per win, each value one single-quoted argument, with each `'` in it written as `'\''`, so the shell expands nothing in it, `--seen` and `--criterion` once per value, and `--note` the project note of step 1 the win belongs to by its path in the vault, else today's `daily/<today>.md`; never a note step 1 did not find. When neither exists, write nothing for that win and tell the user why.
+   - With second-brain: one command per win, each value one single-quoted argument, with each `'` in it written as `'\''`, so the shell expands nothing in it. Pass `--seen` and `--criterion` once per value, and `--scope`, `--evidence` and `--goal` at most once each when the draft has them (`--goal` takes one goal name from the career folder's `goals.md`, without `[`, `]` or `:`). `--note` is the project note of step 1 the win belongs to by its path in the vault, else today's `daily/<today>.md`; never a note step 1 did not find. When neither exists, write nothing for that win and tell the user why.
 
      ```sh
-     cvault add achievement --note projects/platform.md --date 2026-11-04 --text 'Fixed the flaky checkout tests' --kind delivery --effect 'the checkout suite has passed 50 runs in a row since' --part 'found the race in the test setup' --seen 'the QA lead' --source chat --json
+     cvault add achievement --note projects/platform.md --date 2026-11-04 --text 'Fixed the flaky checkout tests' --kind delivery --effect 'the checkout suite has passed 50 runs in a row since' --part 'found the race in the test setup' --seen 'the QA lead' --scope team --evidence measured --goal 'Fast builds' --source chat --json
      ```
-
-     The vault's achievement takes no `scope`, `evidence` or `goal`: leave them out of the command, and tell the user they were not written.
 
      Exit 0: the JSON gives `note`, `line` and `text`; with `skipped`, the note already held that line. Exit 1: the vault refused the line by its shape or a rule: show the message and go on. Exit 2: show the message and stop.
 
