@@ -27,7 +27,9 @@ The config is `config.json` in the folder `$CAREER_HOME`, by default `~/.config/
 - `folder`: the career folder, an absolute path or one that starts with `~/`.
 - `capture`: optional boolean, default `false`. When `true`, the session-end hook appends merged pull requests, closed issues and approving reviews with a comment on the user's pull requests from `gh` to `inbox.md`, tracking the last run in `$CAREER_HOME/last-run`.
 
-Read the config before any mode. A missing config or `folder`: run `setup`.
+Read the config before any mode. When `config.json` has a `vault` key, even when `folder` is set, tell the user before any mode runs (including `setup`) that career uses only the folder. Say that vault wins, vault criteria and `Target:` level lines from a vault's `goals.md` are no longer read or written. Point them to `wins/` and `criteria.md` in the folder to move or copy those records; goals already live in `goals.md`. Tell them removing `vault` from `config.json` clears the notice. Check only that the key is present; leave vault files and `config.json` untouched during this check.
+
+A missing config or `folder`: run `setup`.
 
 ## The folder
 
