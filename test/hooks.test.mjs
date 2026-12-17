@@ -621,3 +621,43 @@ test('refuses symlinked inbox.md, rejects relative folder and flattens multiline
   assert.equal(bullets.length, 1);
   assert.equal(bullets[0], '- 2026-12-16 [pr] acme/web: First line - 2026-12-16 Injected line (https://github.com/acme/web/pull/55)');
 });
+
+test('dates a candidate by the local date of its close, as log --from-prs does', () => {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  writeFileSync(
+    ctx.fixturesPath,
+    JSON.stringify({
+      prs: [{ url: 'https://github.com/acme/web/pull/7', title: 'Late merge', closedAt: '2026-11-05T03:00:00Z', repository: { nameWithOwner: 'acme/web' } }],
+    }),
+  );
+  const res = runHook(ctx, ['--host', 'claude-code'], { TZ: 'America/New_York' });
+  assert.equal(res.status, 0, res.stderr);
+  assert.match(readFileSync(join(ctx.folder, 'inbox.md'), 'utf8'), /^- 2026-11-04 \[pr\] acme\/web: Late merge/m);
+});
+
+test('keeps last-run when a search fills its limit, so the next run reads the window again', () => {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  const stamp = join(ctx.careerHome, 'last-run');
+  writeFileSync(stamp, '2026-12-01T00:00:00Z\n');
+  const prs = Array.from({ length: 1000 }, (_, i) => ({ url: `https://github.com/acme/web/pull/${i + 1}`, title: `PR ${i + 1}`, closedAt: '2026-12-02T10:00:00Z', repository: { nameWithOwner: 'acme/web' } }));
+  writeFileSync(ctx.fixturesPath, JSON.stringify({ prs }));
+  const res = runHook(ctx);
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(readFileSync(stamp, 'utf8'), '2026-12-01T00:00:00Z\n');
+  assert.match(readFileSync(join(ctx.folder, 'inbox.md'), 'utf8'), /PR 1000/);
+});
+
+test('Antigravity, which runs the hook after every turn, captures at most once in five minutes', () => {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  writeFileSync(join(ctx.careerHome, 'last-run'), `${new Date(Date.now() - 60_000).toISOString().replace(/\.\d{3}Z$/, 'Z')}\n`);
+  const res = runHook(ctx, ['--host', 'antigravity'], {}, '{"hookEventName":"Stop","conversationId":"c1"}');
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(res.stdout, '{"decision":"stop"}');
+  assert.deepEqual(readCalls(ctx.log), []);
+  writeFileSync(join(ctx.careerHome, 'last-run'), `${new Date(Date.now() - 6 * 60_000).toISOString().replace(/\.\d{3}Z$/, 'Z')}\n`);
+  runHook(ctx, ['--host', 'antigravity'], {}, '{"hookEventName":"Stop","conversationId":"c1"}');
+  assert.notDeepEqual(readCalls(ctx.log), []);
+});

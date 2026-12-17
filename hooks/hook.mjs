@@ -16,6 +16,9 @@ import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+// GitHub's search answers at most 1,000 items.
+const SEARCH_LIMIT = '1000';
+const ANTIGRAVITY_GAP_MS = 5 * 60_000;
 const GH_TIMEOUT_MS = 10_000;
 const GH_MAX_BUFFER = 16 * 1024 * 1024;
 const INBOX_HEADER = '# Inbox\n\n## Candidates\n\n';
@@ -300,6 +303,12 @@ function writeLastRun(stampPath, now, reviewsSucceeded, reviewsSince) {
   }
 }
 
+// The local date of `at`, as `log --from-prs` dates a merge, so the two find each other's entries.
+function localDate(at) {
+  const pad = (n) => String(n).padStart(2, '0');
+  return `${at.getFullYear()}-${pad(at.getMonth() + 1)}-${pad(at.getDate())}`;
+}
+
 function collectCandidates(groups, seenUrls, fallbackDate) {
   const items = [];
   for (const [kind, entries] of groups) {
@@ -310,7 +319,7 @@ function collectCandidates(groups, seenUrls, fallbackDate) {
       const title = cleanText(entry.title) || url;
       const repo = cleanText(entry.repository?.nameWithOwner);
       const closedAt = typeof entry.closedAt === 'string' ? entry.closedAt.trim() : '';
-      const date = DATE_PREFIX.test(closedAt) ? closedAt.slice(0, 10) : fallbackDate;
+      const date = DATE_PREFIX.test(closedAt) ? localDate(new Date(closedAt)) : fallbackDate;
       const line = `- ${date} [${kind}] ${repo ? `${repo}: ` : ''}${title} (${url})`;
       items.push({ sortKey: closedAt || date, url, line });
     }
@@ -336,10 +345,11 @@ function run() {
   if (!folder || !statSync(folder, { throwIfNoEntry: false })?.isDirectory()) return;
 
   const now = new Date(Math.floor(Date.now() / 1000) * 1000);
-  const nowIso = isoSeconds(now);
   const stampPath = join(configDir, 'last-run');
   const lastRun = readLastRun(stampPath, now);
   if (!lastRun.ok) return;
+  // Antigravity has no session end and runs this on Stop, after every turn: one capture in ANTIGRAVITY_GAP_MS is enough.
+  if (host === 'antigravity' && lastRun.exists && now.getTime() - lastRun.since.getTime() < ANTIGRAVITY_GAP_MS) return;
 
   const inboxPath = join(folder, 'inbox.md');
   const inbox = readExistingInbox(inboxPath);
@@ -349,19 +359,19 @@ function run() {
   const reviewsSinceIso = isoSeconds(lastRun.reviewsSince);
   const prs = ghSearch([
     'search', 'prs', '--author', '@me', '--merged', '--merged-at', `>=${sinceIso}`,
-    '--limit', '100', '--json', 'url,title,closedAt,repository',
+    '--limit', SEARCH_LIMIT, '--json', 'url,title,closedAt,repository',
   ]);
   if (prs === null) return;
 
   const assignedIssues = ghSearch([
     'search', 'issues', '--assignee', '@me', '--state', 'closed', '--closed', `>=${sinceIso}`,
-    '--limit', '100', '--json', 'url,title,closedAt,repository',
+    '--limit', SEARCH_LIMIT, '--json', 'url,title,closedAt,repository',
   ]);
   if (assignedIssues === null) return;
 
   const authoredIssues = ghSearch([
     'search', 'issues', '--author', '@me', '--state', 'closed', '--closed', `>=${sinceIso}`,
-    '--limit', '100', '--json', 'url,title,closedAt,repository',
+    '--limit', SEARCH_LIMIT, '--json', 'url,title,closedAt,repository',
   ]);
   if (authoredIssues === null) return;
 
@@ -371,9 +381,12 @@ function run() {
   const lines = collectCandidates(
     [['pr', prs], ['issue', assignedIssues], ['issue', authoredIssues], ['review', reviews ?? []]],
     inbox.urls,
-    nowIso.slice(0, 10),
+    localDate(now),
   );
   if (lines.length > 0) appendCandidates(inboxPath, inbox.exists, lines);
+  // A search that filled its limit may have left items out: last-run stays, so the next run reads the window again; the inbox keeps
+  // each item once by its URL.
+  if ([prs, assignedIssues, authoredIssues].some((found) => found.length >= Number(SEARCH_LIMIT))) return;
   writeLastRun(stampPath, now, reviews !== null, lastRun.reviewsSince);
 }
 
