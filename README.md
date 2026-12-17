@@ -1,5 +1,7 @@
 # career
 
+[![Sponsor](https://img.shields.io/badge/Sponsor-eikelandin-db61a2?logo=githubsponsors&logoColor=white)](https://github.com/sponsors/eikelandin)
+
 career is a plugin for coding agents that logs your wins at work and drafts digests and review packets from them, as plain Markdown files in a folder you pick. It runs only when you type it, so it costs no context until then.
 
 It works on its own. When you also use [second-brain](https://github.com/CedarLoom/second-brain), setup can send your wins into its vault instead, through the `cvault` command of [@cedarloom/vault](https://github.com/CedarLoom/vault); nothing in career needs `cvault` otherwise.
