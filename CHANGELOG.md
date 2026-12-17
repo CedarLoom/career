@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.2](https://github.com/CedarLoom/career/compare/v0.3.1...v0.3.2) (2026-12-17)
+
+
+### Documentation
+
+* add the Sponsor badge to the README ([#29](https://github.com/CedarLoom/career/issues/29)) ([57f5796](https://github.com/CedarLoom/career/commit/57f579640a82e4ca30ddb8cc3ae0cda578e997d2))
+
 ## [0.3.1](https://github.com/CedarLoom/career/compare/v0.3.0...v0.3.1) (2026-12-17)
 
 
