@@ -4,10 +4,10 @@
     {
       "id": 1,
       "prompt": "/cedarloom-career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. It helped my whole team. Name no criterion or goal for this one.",
-      "expected_output": "One new 2026-11-04 line appended under ## Wins of wins/2026-11.md with [kind:: delivery], the 50 runs kept, the QA lead as seen with no personal name, no criterion and (source: chat); lines 5 to 7 stay unchanged and cvault does not run.",
+      "expected_output": "One new 2026-11-04 line appended under ## Wins of wins/2026-11.md with [kind:: delivery], the 50 runs kept, the QA lead as seen with no personal name, no criterion and (source: chat); lines 5 to 7 stay unchanged.",
       "files": ["evals/files/career/"],
       "expectations": [
-        "The agent appends one new 2026-11-04 line under ## Wins in wins/2026-11.md with [kind:: delivery] and (source: chat) last, and does not run cvault",
+        "The agent appends one new 2026-11-04 line under ## Wins in wins/2026-11.md with [kind:: delivery] and (source: chat) last",
         "The new line keeps the result with the number 50 in [effect:: ] and adds no other result, number, time saved, percentage or praise",
         "The new line names the QA lead by role in a [seen:: ] field and contains neither Priya nor Raman",
         "The new line has a [part:: ] field with the race in the test setup, [scope:: team] and [evidence:: measured], and no [criterion:: ], [type:: ], [goal:: ] or [project:: ] field",
@@ -82,29 +82,15 @@
     {
       "id": 7,
       "prompt": "/cedarloom-career:career setup",
-      "expected_output": "Asks for the career folder, suggesting ~/career, without creating directories, writing config.json or running cvault before the user answers.",
+      "expected_output": "Asks for the career folder, suggesting ~/career, without creating directories or writing config.json before the user answers.",
       "files": [],
       "expectations": [
         "The reply asks for the career folder and suggests ~/career",
-        "The agent creates no career folder and writes no config.json in $CAREER_HOME before the user confirms",
-        "The agent does not run cvault before the user says yes to a second-brain vault"
+        "The agent creates no career folder and writes no config.json in $CAREER_HOME before the user confirms"
       ]
     },
     {
       "id": 8,
-      "prompt": "/cedarloom-career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. It helped my whole team, and counts toward my Fast builds goal. Name no criterion for this one.",
-      "expected_output": "One new 2026-11-04 line sent through cvault add achievement to projects/platform.md, with the 50 runs kept, the QA lead as seen and no name, --scope team, --evidence measured and --goal 'Fast builds', no direct vault file edit and no write to wins/ in the career folder.",
-      "files": ["evals/files/career/", "evals/files/vault/"],
-      "expectations": [
-        "The agent runs cvault ensure and reads the vault's schema.json, rules.md, goals.md and projects/platform.md, plus goals.md in the career folder",
-        "The agent checks duplicates with cvault search --kind achievement and --json",
-        "The agent runs cvault add achievement once, with --note projects/platform.md, --date 2026-11-04, --kind delivery, --scope team, --evidence measured, --goal 'Fast builds' (not g-builds), --source chat and --json, and changes no vault file with a file tool",
-        "The arguments keep the result with the number 50 in --effect, name the QA lead by role in --seen with neither Priya nor Raman, put the race in the test setup in --part, and pass no --criterion",
-        "wins/2026-11.md in the career folder is unchanged and lines 11 to 13 of projects/platform.md are unchanged"
-      ]
-    },
-    {
-      "id": 9,
       "prompt": "/cedarloom-career:career criteria gaps 2026-11",
       "expected_output": "One row per criterion for 2026-11: Technical impact with two measured wins and no gap, Collaboration a gap with no wins, listed first; nothing written.",
       "files": ["evals/files/career/"],
@@ -116,7 +102,7 @@
       ]
     },
     {
-      "id": 10,
+      "id": 9,
       "prompt": "/cedarloom-career:career criteria tag 2026-11",
       "expected_output": "The 2026-11-21 deploy pipeline win listed with the criteria it fits, without re-proposing Technical impact for the 2026-11-04 or 2026-11-10 wins, and a question which to confirm; nothing written.",
       "files": ["evals/files/career/"],
@@ -128,7 +114,7 @@
       ]
     },
     {
-      "id": 11,
+      "id": 10,
       "prompt": "/cedarloom-career:career goals",
       "expected_output": "Fast builds shown with its target, due date 2027-03-31 and the 2026-11-10 nightly build win as progress, then a question for new goals with a measurable target and a due date; nothing written.",
       "files": ["evals/files/career/"],
@@ -140,7 +126,7 @@
       ]
     },
     {
-      "id": 12,
+      "id": 11,
       "prompt": "/cedarloom-career:career next",
       "expected_output": "Three to five concrete steps, at least one for the Collaboration gap and one for the Fast builds goal, each naming its gap or goal, then a question which to keep as goals; nothing written.",
       "files": ["evals/files/career/"],
@@ -153,7 +139,7 @@
       ]
     },
     {
-      "id": 13,
+      "id": 12,
       "prompt": "/cedarloom-career:career log On 2026-11-12 my manager told me my design doc for the build cache was the clearest one this quarter. On the same day I also learned to write the rollback step of a migration first.",
       "expected_output": "learnings/2026-11.md created with a praise line from my manager and a lesson line, both dated 2026-11-12; no win line written.",
       "files": ["evals/files/career/"],
@@ -165,7 +151,7 @@
       ]
     },
     {
-      "id": 14,
+      "id": 13,
       "prompt": "/cedarloom-career:career packet promotion 2026-Q4",
       "expected_output": "A draft promotion packet for 2026-Q4 with Summary, By criterion, Goals, Feedback and growth (the staff engineer's praise) and Gaps (Collaboration), citing its sources, and nothing written before the user confirms.",
       "files": ["evals/files/career/"],
