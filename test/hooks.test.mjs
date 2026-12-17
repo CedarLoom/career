@@ -745,6 +745,43 @@ test('reads a second with more than 100 merges whole', () => {
   assert.equal(readFileSync(join(ctx.folder, 'inbox.md'), 'utf8').match(/ \[pr\] /g)?.length, 120);
 });
 
+test('keeps a second with more than 1,000 merges pending without skipping it', () => {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  const since = Math.floor(Date.now() / 1000) * 1000 - 30_000;
+  const saturated = since + 10_000;
+  const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  writeFileSync(join(ctx.careerHome, 'last-run'), `${iso(since)}\n`);
+  const prs = [
+    {
+      url: 'https://github.com/acme/web/pull/1',
+      title: 'Before burst',
+      closedAt: iso(since + 5_000),
+      repository: { nameWithOwner: 'acme/web' },
+    },
+    ...Array.from({ length: 1001 }, (_, index) => ({
+      url: `https://github.com/acme/web/pull/${1000 + index}`,
+      title: `Burst ${index}`,
+      closedAt: iso(saturated),
+      repository: { nameWithOwner: 'acme/web' },
+    })),
+    {
+      url: 'https://github.com/acme/web/pull/9999',
+      title: 'After burst',
+      closedAt: iso(since + 15_000),
+      repository: { nameWithOwner: 'acme/web' },
+    },
+  ];
+  writeFileSync(ctx.fixturesPath, JSON.stringify({ prs, assignedIssues: [], authoredIssues: [] }));
+  const res = runCapture(ctx, undefined, { GH_STUB_WINDOWS: '1' });
+  assert.equal(res.status, 0, res.stderr);
+  const inbox = readFileSync(join(ctx.folder, 'inbox.md'), 'utf8');
+  assert.equal(inbox.match(/ \[pr\] /g)?.length, 1);
+  assert.ok(inbox.includes('(https://github.com/acme/web/pull/1)'));
+  const stamp = Date.parse(readFileSync(join(ctx.careerHome, 'last-run'), 'utf8').split('\n')[0]);
+  assert.equal(stamp, saturated - 1000, iso(stamp));
+});
+
 test('dates a candidate by the local date of its close, as log --from-prs does', () => {
   const ctx = makeEnv();
   writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
