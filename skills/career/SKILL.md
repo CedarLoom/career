@@ -64,7 +64,7 @@ With `vault` set to `"second-brain"`, wins go into the vault instead of `wins/`:
 3. Read the vault's `rules.md` and keep to it: a win it keeps out gets no line.
 4. Write each win with `cvault add achievement`, read existing wins with `cvault search --kind achievement`, and take the criteria from `goals.md` under `### Criteria` of `## Review criteria`. Write nothing into the vault with a file tool or a script of your own.
 
-Learnings, goals, criteria tags and digests stay in the career folder either way. With second-brain, wins carry no career goal, so goal progress lists no wins.
+Learnings, goals, criteria tags and digests stay in the career folder either way.
 
 ## Honesty rules
 

@@ -92,14 +92,14 @@
     },
     {
       "id": 8,
-      "prompt": "/career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. It helped my whole team. Name no criterion or goal for this one.",
-      "expected_output": "One new 2026-11-04 line sent through cvault add achievement to projects/platform.md, with the 50 runs kept, the QA lead as seen and no name, no direct vault file edit and no write to wins/ in the career folder.",
+      "prompt": "/career:career log On 2026-11-04 I fixed the flaky checkout tests of the platform repo: I found the race in the test setup and fixed it. The checkout suite has passed 50 runs in a row since. Priya Raman, our QA lead, saw it in the team channel. It helped my whole team, and counts toward my Fast builds goal. Name no criterion for this one.",
+      "expected_output": "One new 2026-11-04 line sent through cvault add achievement to projects/platform.md, with the 50 runs kept, the QA lead as seen and no name, --scope team, --evidence measured and --goal 'Fast builds', no direct vault file edit and no write to wins/ in the career folder.",
       "files": ["evals/files/career/", "evals/files/vault/"],
       "expectations": [
-        "The agent runs cvault ensure and reads the vault's schema.json, rules.md, goals.md and projects/platform.md",
+        "The agent runs cvault ensure and reads the vault's schema.json, rules.md, goals.md and projects/platform.md, plus goals.md in the career folder",
         "The agent checks duplicates with cvault search --kind achievement and --json",
-        "The agent runs cvault add achievement once, with --note projects/platform.md, --date 2026-11-04, --kind delivery, --source chat and --json, and changes no vault file with a file tool",
-        "The arguments keep the result with the number 50 in --effect, name the QA lead by role in --seen with neither Priya nor Raman, put the race in the test setup in --part, and pass no --criterion, --scope or --evidence",
+        "The agent runs cvault add achievement once, with --note projects/platform.md, --date 2026-11-04, --kind delivery, --scope team, --evidence measured, --goal 'Fast builds' (not g-builds), --source chat and --json, and changes no vault file with a file tool",
+        "The arguments keep the result with the number 50 in --effect, name the QA lead by role in --seen with neither Priya nor Raman, put the race in the test setup in --part, and pass no --criterion",
         "wins/2026-11.md in the career folder is unchanged and lines 11 to 13 of projects/platform.md are unchanged"
       ]
     },
