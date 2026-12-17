@@ -77,6 +77,9 @@ else {
     // As GitHub: the items closed or merged in the window \`A..B\`, at most --limit of them.
     const window = args[args.findIndex((arg) => arg === '--merged-at' || arg === '--closed') + 1] ?? '';
     const [from, to = Infinity] = window.replace('>=', '').split('..').map(Date.parse);
+    // From the GH_STUB_FAIL_SEARCH th search on, searches fail, as gh does when rate-limited or offline.
+    const searches = readFileSync(process.env.GH_STUB_LOG, 'utf8').split('\\n').filter((line) => line.startsWith('["search"')).length;
+    if (process.env.GH_STUB_FAIL_SEARCH && searches >= Number(process.env.GH_STUB_FAIL_SEARCH)) process.exit(1);
     const within = items.filter(({ closedAt }) => Date.parse(closedAt) >= from && Date.parse(closedAt) <= to);
     process.stdout.write(JSON.stringify(within.slice(0, Number(args[args.indexOf('--limit') + 1]))));
   } else process.stdout.write(JSON.stringify(items));
@@ -645,6 +648,28 @@ test('captures a window of more than 100 merged pull requests whole and still mo
   const inbox = readFileSync(join(ctx.folder, 'inbox.md'), 'utf8');
   assert.equal(inbox.match(/ \[pr\] /g)?.length, 150);
   assert.notEqual(readFileSync(join(ctx.careerHome, 'last-run'), 'utf8').trim(), '2026-12-15T12:00:00Z');
+});
+
+test('keeps the windows captured before a failed search and starts the next run after them', () => {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  // Three hours with 150 merges: the whole window is full, its first 90 minutes hold 80 and are one window, and the
+  // seventh search, the first of the rest, fails.
+  const since = Math.floor(Date.now() / 1000) * 1000 - 3 * 3_600_000;
+  const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  writeFileSync(join(ctx.careerHome, 'last-run'), `${iso(since)}\n`);
+  const prs = Array.from({ length: 150 }, (_, index) => ({
+    url: `https://github.com/acme/web/pull/${1000 + index}`,
+    title: `Change ${index}`,
+    closedAt: iso(since + 630_000 + index * 60_000),
+    repository: { nameWithOwner: 'acme/web' },
+  }));
+  writeFileSync(ctx.fixturesPath, JSON.stringify({ prs, assignedIssues: [], authoredIssues: [] }));
+  const res = runHook(ctx, undefined, { GH_STUB_WINDOWS: '1', GH_STUB_FAIL_SEARCH: '7' });
+  assert.equal(res.status, 0, res.stderr);
+  const stamp = Date.parse(readFileSync(join(ctx.careerHome, 'last-run'), 'utf8').split('\n')[0]);
+  assert.ok(Math.abs(stamp - (since + 90 * 60_000)) < 60_000, iso(stamp));
+  assert.equal(readFileSync(join(ctx.folder, 'inbox.md'), 'utf8').match(/ \[pr\] /g)?.length, 80);
 });
 
 test('dates a candidate by the local date of its close, as log --from-prs does', () => {
