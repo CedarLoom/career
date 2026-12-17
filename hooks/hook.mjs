@@ -149,8 +149,8 @@ function ghSearch(args, timeout = GH_TIMEOUT_MS) {
 
 // The items closed or merged from `since` to `now`, window by window from the oldest on: a window whose answer is full,
 // which may have cut items, is searched again over its earlier half, down to one second, and a full second is read with
-// gh's paging up to GitHub's cap of 1,000 results. Yields each finished window's
-// groups and end, and stops at the first failed search, so the caller can keep every window finished before it.
+// gh's paging up to GitHub's cap of 1,000 results. Yields each finished window's groups and end, and stops at the first
+// failed search or second that still fills the 1,000-result cap, so the caller can keep every window finished before it.
 function* captureWindows(since, now) {
   let from = since;
   while (from.getTime() <= now.getTime()) {
@@ -169,8 +169,8 @@ function* captureWindows(since, now) {
             ? found[index]
             : ghSearch([...args, qualifier, second, '--limit', String(SECOND_LIMIT), '--json', SEARCH_FIELDS], SECOND_TIMEOUT_MS),
         );
-        // A second that could not be read whole stays pending for the next run.
-        if (found.some((items) => items === null)) return;
+        // A second that could not be read whole, or hit GitHub's 1,000-result cap, stays pending for the next run.
+        if (found.some((items) => items === null || items.length >= SECOND_LIMIT)) return;
         break;
       }
       to = new Date(from.getTime() + Math.floor((to.getTime() - from.getTime()) / 2000) * 1000);
