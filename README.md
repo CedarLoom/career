@@ -89,7 +89,7 @@ The fields are the Dataview inline fields that [Obsidian](https://obsidian.md/) 
 
 When `capture` is `true` in `config.json` (off by default, configured in `setup`), a local Node hook runs at session end in Claude Code and Codex, and in Antigravity, which has no session end, after a turn at most once in five minutes. It makes no model call and uses no tokens.
 
-- Reads merged pull requests, closed issues and approving reviews with a comment on your pull requests since `$CAREER_HOME/last-run` with `gh`, deduplicates by URL and appends candidate lines to `inbox.md`, each dated by the local date it closed. When a search returns GitHub's limit of 1,000 items, `last-run` stays, so the next run reads that window again.
+- Reads merged pull requests, closed issues and approving reviews with a comment on your pull requests since `$CAREER_HOME/last-run` with `gh`, deduplicates by URL and appends candidate lines to `inbox.md`, each dated by the local date it closed.
 - Never writes win or learning lines, or touches `wins/` and `learnings/`. You confirm candidates into wins and learnings the next time you run `log`.
 - Does nothing when config is missing, `capture` is `false`, `gh` is missing or signed out, or offline, and never fails a session.
 

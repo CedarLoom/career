@@ -1,4 +1,4 @@
-// SessionEnd hook for Claude Code, Codex and Antigravity:
+// Capture hook: SessionEnd in Claude Code and Codex, Stop (after every turn, at most one capture in five minutes) in Antigravity:
 // node hooks/hook.mjs --host <claude-code|codex|antigravity>
 // Reads $CAREER_HOME/config.json (default ~/.config/career/config.json). When capture is true, queries gh for the
 // user's merged pull requests, closed issues and approving reviews with a comment on the user's pull requests since
@@ -16,8 +16,6 @@ import { homedir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-// GitHub's search answers at most 1,000 items.
-const SEARCH_LIMIT = '1000';
 const ANTIGRAVITY_GAP_MS = 5 * 60_000;
 const GH_TIMEOUT_MS = 10_000;
 const GH_MAX_BUFFER = 16 * 1024 * 1024;
@@ -319,7 +317,8 @@ function collectCandidates(groups, seenUrls, fallbackDate) {
       const title = cleanText(entry.title) || url;
       const repo = cleanText(entry.repository?.nameWithOwner);
       const closedAt = typeof entry.closedAt === 'string' ? entry.closedAt.trim() : '';
-      const date = DATE_PREFIX.test(closedAt) ? localDate(new Date(closedAt)) : fallbackDate;
+      const closed = new Date(closedAt);
+      const date = !DATE_PREFIX.test(closedAt) ? fallbackDate : Number.isFinite(closed.getTime()) ? localDate(closed) : closedAt.slice(0, 10);
       const line = `- ${date} [${kind}] ${repo ? `${repo}: ` : ''}${title} (${url})`;
       items.push({ sortKey: closedAt || date, url, line });
     }
@@ -359,19 +358,19 @@ function run() {
   const reviewsSinceIso = isoSeconds(lastRun.reviewsSince);
   const prs = ghSearch([
     'search', 'prs', '--author', '@me', '--merged', '--merged-at', `>=${sinceIso}`,
-    '--limit', SEARCH_LIMIT, '--json', 'url,title,closedAt,repository',
+    '--limit', '100', '--json', 'url,title,closedAt,repository',
   ]);
   if (prs === null) return;
 
   const assignedIssues = ghSearch([
     'search', 'issues', '--assignee', '@me', '--state', 'closed', '--closed', `>=${sinceIso}`,
-    '--limit', SEARCH_LIMIT, '--json', 'url,title,closedAt,repository',
+    '--limit', '100', '--json', 'url,title,closedAt,repository',
   ]);
   if (assignedIssues === null) return;
 
   const authoredIssues = ghSearch([
     'search', 'issues', '--author', '@me', '--state', 'closed', '--closed', `>=${sinceIso}`,
-    '--limit', SEARCH_LIMIT, '--json', 'url,title,closedAt,repository',
+    '--limit', '100', '--json', 'url,title,closedAt,repository',
   ]);
   if (authoredIssues === null) return;
 
@@ -384,9 +383,6 @@ function run() {
     localDate(now),
   );
   if (lines.length > 0) appendCandidates(inboxPath, inbox.exists, lines);
-  // A search that filled its limit may have left items out: last-run stays, so the next run reads the window again; the inbox keeps
-  // each item once by its URL.
-  if ([prs, assignedIssues, authoredIssues].some((found) => found.length >= Number(SEARCH_LIMIT))) return;
   writeLastRun(stampPath, now, reviews !== null, lastRun.reviewsSince);
 }
 
