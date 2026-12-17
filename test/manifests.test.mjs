@@ -7,15 +7,17 @@ import { existsSync, readFileSync } from 'node:fs';
 const json = (path) => JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const MANIFESTS = ['.claude-plugin/plugin.json', '.codex-plugin/plugin.json', '.antigravity-plugin/plugin.json', '.github/plugin/plugin.json'];
 
-test('every manifest names career at the release version', () => {
+test('every manifest names cedarloom-career at the release version', () => {
   const version = json('.release-please-manifest.json')['.'];
-  for (const path of MANIFESTS) assert.deepEqual([path, json(path).name, json(path).version], [path, 'career', version]);
+  for (const path of MANIFESTS) assert.deepEqual([path, json(path).name, json(path).version], [path, 'cedarloom-career', version]);
   const extra = json('release-please-config.json').packages['.']['extra-files'].map((f) => f.path);
   assert.deepEqual(extra, MANIFESTS);
 });
 
 test('the marketplace lists the plugin at the repository root', () => {
-  assert.deepEqual(json('.claude-plugin/marketplace.json').plugins.map((p) => [p.name, p.source]), [['career', './']]);
+  const marketplace = json('.claude-plugin/marketplace.json');
+  assert.equal(marketplace.name, 'cedarloom-career');
+  assert.deepEqual(marketplace.plugins.map((p) => [p.name, p.source]), [['cedarloom-career', './']]);
 });
 
 test('the skill runs only when typed', () => {
@@ -31,10 +33,10 @@ test('the host hook manifests point to hooks/hook.mjs', () => {
   assert.equal(json('hooks/hooks.json').hooks.SessionEnd[0].hooks[0].command, 'node "${CLAUDE_PLUGIN_ROOT}/hooks/hook.mjs" --host claude-code');
   assert.equal(json('hooks/codex.json').hooks.SessionEnd[0].hooks[0].command, 'node "$PLUGIN_ROOT/hooks/hook.mjs" --host codex');
   assert.equal(json('.codex-plugin/plugin.json').hooks, './hooks/codex.json');
-  assert.equal(json('hooks.json').career.Stop[0].command, 'node ./hooks/hook.mjs --host antigravity');
+  assert.equal(json('hooks.json')['cedarloom-career'].Stop[0].command, 'node ./hooks/hook.mjs --host antigravity');
 });
 
-test('career skill evals parse, target /career:career and reference existing fixtures', () => {
+test('career skill evals parse, target /cedarloom-career:career and reference existing fixtures', () => {
   const readme = readFileSync(new URL('../skills/career/evals/README.md', import.meta.url), 'utf8');
   assert.ok(readme.trim().length > 0);
   assert.doesNotMatch(readme, /\/second-brain:career/);
@@ -48,7 +50,7 @@ test('career skill evals parse, target /career:career and reference existing fix
     assert.equal(typeof item.id, 'number');
     assert.ok(!ids.has(item.id), `duplicate eval id ${item.id}`);
     ids.add(item.id);
-    assert.match(item.prompt, /^\/career:career(\s|$)/);
+    assert.match(item.prompt, /^\/cedarloom-career:career(\s|$)/);
     assert.doesNotMatch(item.prompt, /\/second-brain:career/);
     assert.ok(typeof item.expected_output === 'string' && item.expected_output.trim().length > 0);
     assert.ok(Array.isArray(item.expectations) && item.expectations.length > 0);

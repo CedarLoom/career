@@ -14,7 +14,7 @@ Type these two lines at the Claude Code prompt, one at a time:
 
 ```text
 /plugin marketplace add CedarLoom/career
-/plugin install career@career
+/plugin install cedarloom-career@cedarloom-career
 ```
 
 Then run `/reload-plugins` or start a new session.
@@ -23,7 +23,7 @@ Then run `/reload-plugins` or start a new session.
 
 ```sh
 codex plugin marketplace add CedarLoom/career
-codex plugin add career@career
+codex plugin add cedarloom-career@cedarloom-career
 ```
 
 ### Antigravity
@@ -38,7 +38,7 @@ Then start a new conversation.
 
 ```sh
 copilot plugin marketplace add CedarLoom/career
-copilot plugin install career@career
+copilot plugin install cedarloom-career@cedarloom-career
 ```
 
 Then start a new session.
@@ -47,15 +47,15 @@ Then start a new session.
 
 | Claude Code, Copilot CLI | Codex | Antigravity | Does |
 |---|---|---|---|
-| `/career:career setup` | `$career setup` | `/career setup` | Picks the folder, suggesting `~/career`, your review criteria through `criteria`, an optional second-brain vault and whether to turn on session-end capture (`capture`, off by default) |
-| `/career:career log [notes]` | `$career log [notes]` | `/career log [notes]` | Logs your wins, and your lessons, praise and feedback as learnings, from your notes, pending candidates in `inbox.md` or, without notes, a short check-in. `--from-prs [period]` lists your merged pull requests with `gh` and logs those you pick, with the effect you give |
-| `/career:career digest [period]` | `$career digest [period]` | `/career digest [period]` | Drafts a digest of a month, a quarter or a date range, by review criterion, and writes it after your yes |
-| `/career:career goals` | `$career goals` | `/career goals` | Adds goals with a measurable target and a due date, and shows the wins logged toward each |
-| `/career:career criteria [tag\|gaps] [period]` | `$career criteria [tag\|gaps] [period]` | `/career criteria [tag\|gaps] [period]` | Adds review criteria, tags logged wins with them after your yes, or shows the gaps: criteria with fewer than two wins or only claimed evidence |
-| `/career:career packet [self-review\|promotion] [period]` | `$career packet [self-review\|promotion] [period]` | `/career packet [self-review\|promotion] [period]` | Drafts a self-review or a promotion case from your wins, criteria, goals and learnings, and writes it to `digests/` after your yes |
-| `/career:career next` | `$career next` | `/career next` | Suggests three to five concrete steps from your gaps, goals and recent wins; the ones you pick become goals |
+| `/cedarloom-career:career setup` | `$cedarloom-career:career setup` | `/career setup` | Picks the folder, suggesting `~/career`, your review criteria through `criteria`, an optional second-brain vault and whether to turn on session-end capture (`capture`, off by default) |
+| `/cedarloom-career:career log [notes]` | `$cedarloom-career:career log [notes]` | `/career log [notes]` | Logs your wins, and your lessons, praise and feedback as learnings, from your notes, pending candidates in `inbox.md` or, without notes, a short check-in. `--from-prs [period]` lists your merged pull requests with `gh` and logs those you pick, with the effect you give |
+| `/cedarloom-career:career digest [period]` | `$cedarloom-career:career digest [period]` | `/career digest [period]` | Drafts a digest of a month, a quarter or a date range, by review criterion, and writes it after your yes |
+| `/cedarloom-career:career goals` | `$cedarloom-career:career goals` | `/career goals` | Adds goals with a measurable target and a due date, and shows the wins logged toward each |
+| `/cedarloom-career:career criteria [tag\|gaps] [period]` | `$cedarloom-career:career criteria [tag\|gaps] [period]` | `/career criteria [tag\|gaps] [period]` | Adds review criteria, tags logged wins with them after your yes, or shows the gaps: criteria with fewer than two wins or only claimed evidence |
+| `/cedarloom-career:career packet [self-review\|promotion] [period]` | `$cedarloom-career:career packet [self-review\|promotion] [period]` | `/career packet [self-review\|promotion] [period]` | Drafts a self-review or a promotion case from your wins, criteria, goals and learnings, and writes it to `digests/` after your yes |
+| `/cedarloom-career:career next` | `$cedarloom-career:career next` | `/career next` | Suggests three to five concrete steps from your gaps, goals and recent wins; the ones you pick become goals |
 
-The agent writes only what you said or a linked source holds, keeps your numbers as given, names people by role, and asks rather than guesses.
+Bare `/career <mode>` also works in Claude Code when no other skill shares the name. The agent writes only what you said or a linked source holds, keeps your numbers as given, names people by role, and asks rather than guesses.
 
 ## The folder
 
@@ -95,10 +95,10 @@ When `capture` is `true` in `config.json` (off by default, configured in `setup`
 
 ## Turn it off
 
-- Claude Code: `/plugin` or `claude plugin disable career@career`.
-- Codex: in `~/.codex/config.toml`, set `enabled = false` under `[plugins."career@career"]`.
-- Antigravity: `agy plugin disable career`.
-- Copilot CLI: `copilot plugin disable career`.
+- Claude Code: `/plugin` or `claude plugin disable cedarloom-career@cedarloom-career`.
+- Codex: in `~/.codex/config.toml`, set `enabled = false` under `[plugins."cedarloom-career@cedarloom-career"]`.
+- Antigravity: `agy plugin disable cedarloom-career`.
+- Copilot CLI: `copilot plugin disable cedarloom-career`.
 
 ## Acknowledgements
 
