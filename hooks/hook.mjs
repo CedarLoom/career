@@ -1,12 +1,13 @@
 // Capture hook: SessionEnd in Claude Code and Codex, Stop (after every turn, at most one capture in five minutes) in Antigravity:
 // node hooks/hook.mjs --host <claude-code|codex|antigravity>
-// Reads $CAREER_HOME/config.json (default ~/.config/career/config.json). When capture is true, queries gh for the
+// Reads $CAREER_HOME/config.json (default ~/.config/career/config.json). When enabled, starts a detached --capture
+// child and returns immediately. The child locks $CAREER_HOME/capture.lock and queries gh for the
 // user's merged pull requests, closed issues and approving reviews with a comment on the user's pull requests since
 // $CAREER_HOME/last-run, deduplicates by URL against <folder>/inbox.md, appends candidate lines (never win or learning
 // lines) and updates $CAREER_HOME/last-run.
 // Does nothing when config is missing, capture is not true, gh is missing or signed out, or offline, and never fails
 // the session.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import {
   closeSync, constants, fchmodSync, fstatSync, lstatSync, openSync, readFileSync, readSync, renameSync, statSync,
@@ -17,6 +18,8 @@ import { isAbsolute, join } from 'node:path';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ANTIGRAVITY_GAP_MS = 5 * 60_000;
+// A capture lock this old belongs to a capture that crashed.
+const LOCK_STALE_MS = 15 * 60_000;
 const GH_TIMEOUT_MS = 10_000;
 // gh search reads at most 100 items per request inside its timeout; a full answer may have cut some.
 const SEARCH_LIMIT = 100;
@@ -373,16 +376,30 @@ function collectCandidates(groups, seenUrls, fallbackDate) {
   return items.map((item) => item.line);
 }
 
-function run() {
-  const payload = readPayload();
-  const sessionId = payload.conversationId ?? payload.conversation_id ?? payload.sessionId ?? payload.session_id;
-  if (payload.rootConversationId && payload.rootConversationId !== sessionId) return;
+function withCaptureLock(path, capture) {
+  let fd;
+  try {
+    fd = openSync(path, 'wx', 0o600);
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    const lock = lstatSync(path);
+    if (!lock.isFile() || Date.now() - lock.mtimeMs <= LOCK_STALE_MS) return;
+    unlinkSync(path);
+    fd = openSync(path, 'wx', 0o600);
+  }
 
-  const home = homedir();
-  const rawHome = process.env.CAREER_HOME?.trim();
-  const configDir = rawHome ? expandHome(rawHome, home) : join(home, '.config', 'career');
-  if (!configDir) return;
+  try {
+    writeFileSync(fd, String(process.pid));
+    capture();
+  } finally {
+    const owned = fstatSync(fd);
+    closeSync(fd);
+    const current = lstatSync(path, { throwIfNoEntry: false });
+    if (current?.dev === owned.dev && current.ino === owned.ino) unlinkSync(path);
+  }
+}
 
+function run(configDir, home) {
   const config = readConfig(configDir);
   if (!config || config.capture !== true) return;
 
@@ -395,6 +412,15 @@ function run() {
   if (!lastRun.ok) return;
   // Antigravity has no session end and runs this on Stop, after every turn: one capture in ANTIGRAVITY_GAP_MS is enough.
   if (host === 'antigravity' && lastRun.exists && now.getTime() - lastRun.since.getTime() < ANTIGRAVITY_GAP_MS) return;
+
+  if (!isCapture) {
+    const child = spawn(process.execPath, [process.argv[1], '--host', host, '--capture'], {
+      detached: true, stdio: 'ignore', env: process.env,
+    });
+    child.on('error', () => {});
+    child.unref();
+    return;
+  }
 
   const inboxPath = join(folder, 'inbox.md');
   const inbox = readExistingInbox(inboxPath);
@@ -429,10 +455,28 @@ function run() {
 const args = process.argv.slice(2);
 const host = args[0] === '--host' ? args[1] : undefined;
 
+const isCapture = args.includes('--capture');
+
+function main() {
+  if (!isCapture) {
+    const payload = readPayload();
+    const sessionId = payload.conversationId ?? payload.conversation_id ?? payload.sessionId ?? payload.session_id;
+    if (payload.rootConversationId && payload.rootConversationId !== sessionId) return;
+  }
+
+  const home = homedir();
+  const rawHome = process.env.CAREER_HOME?.trim();
+  const configDir = rawHome ? expandHome(rawHome, home) : join(home, '.config', 'career');
+  if (!configDir) return;
+
+  if (isCapture) withCaptureLock(join(configDir, 'capture.lock'), () => run(configDir, home));
+  else run(configDir, home);
+}
+
 try {
-  run();
+  main();
 } catch {
   // Never fail or block a session.
 } finally {
-  if (host === 'antigravity') process.stdout.write('{"decision":"stop"}');
+  if (!isCapture && host === 'antigravity') process.stdout.write('{"decision":"stop"}');
 }
