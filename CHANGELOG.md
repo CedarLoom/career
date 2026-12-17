@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.4.0](https://github.com/CedarLoom/career/compare/v0.3.2...v0.4.0) (2026-12-17)
+
+
+### ⚠ BREAKING CHANGES
+
+* prefix plugin and marketplace name with cedarloom- ([#31](https://github.com/CedarLoom/career/issues/31))
+
+### Features
+
+* prefix plugin and marketplace name with cedarloom- ([#31](https://github.com/CedarLoom/career/issues/31)) ([3189114](https://github.com/CedarLoom/career/commit/3189114c7cf02971d6d996a49067b81b307b5dc8))
+
 ## [0.3.2](https://github.com/CedarLoom/career/compare/v0.3.1...v0.3.2) (2026-12-17)
 
 
