@@ -71,9 +71,19 @@ if (args[0] === 'api') {
     process.stdout.write(JSON.stringify({ data: { search: { nodes: fixtures.reviews ?? [] } } }));
   }
 }
-else if (args[1] === 'prs') process.stdout.write(JSON.stringify(fixtures.prs ?? []));
-else if (args.includes('--assignee')) process.stdout.write(JSON.stringify(fixtures.assignedIssues ?? []));
-else process.stdout.write(JSON.stringify(fixtures.authoredIssues ?? []));
+else {
+  const items = (args[1] === 'prs' ? fixtures.prs : args.includes('--assignee') ? fixtures.assignedIssues : fixtures.authoredIssues) ?? [];
+  if (process.env.GH_STUB_WINDOWS) {
+    // As GitHub: the items closed or merged in the window \`A..B\`, at most --limit of them.
+    const window = args[args.findIndex((arg) => arg === '--merged-at' || arg === '--closed') + 1] ?? '';
+    const [from, to = Infinity] = window.replace('>=', '').split('..').map(Date.parse);
+    // From the GH_STUB_FAIL_SEARCH th search on, searches fail, as gh does when rate-limited or offline.
+    const searches = readFileSync(process.env.GH_STUB_LOG, 'utf8').split('\\n').filter((line) => line.startsWith('["search"')).length;
+    if (process.env.GH_STUB_FAIL_SEARCH && searches >= Number(process.env.GH_STUB_FAIL_SEARCH)) process.exit(1);
+    const within = items.filter(({ closedAt }) => Date.parse(closedAt) >= from && Date.parse(closedAt) <= to);
+    process.stdout.write(JSON.stringify(within.slice(0, Number(args[args.indexOf('--limit') + 1]))));
+  } else process.stdout.write(JSON.stringify(items));
+}
 `,
   );
   chmodSync(ghStub, 0o755);
@@ -242,9 +252,7 @@ test('deduplicates by URL across runs and queries gh since the last-run stamp', 
 
   const calls = readCalls(ctx.log);
   assert.equal(calls.length, 4);
-  assert.ok(calls[0].includes('>=2026-12-15T12:00:00Z'));
-  assert.ok(calls[1].includes('>=2026-12-15T12:00:00Z'));
-  assert.ok(calls[2].includes('>=2026-12-15T12:00:00Z'));
+  for (const call of calls.slice(0, 3)) assert.ok(call.some((arg) => arg.startsWith('2026-12-15T12:00:00Z..')));
   assert.ok(calls[3].includes('q=is:pr author:@me updated:>=2026-12-15T12:00:00Z'));
 
   const inbox = readFileSync(join(ctx.folder, 'inbox.md'), 'utf8');
@@ -368,7 +376,7 @@ test('a failed review query appends PR candidates and recovers the missed review
   assert.equal(runHook(ctx).status, 0);
   const calls = readCalls(ctx.log);
   assert.equal(calls.length, 8);
-  assert.ok(calls[4].includes(`>=${stampAfterFailure[0]}`));
+  assert.ok(calls[4].some((arg) => arg.startsWith(`${stampAfterFailure[0]}..`)));
   assert.ok(calls[7].includes('q=is:pr author:@me updated:>=2026-12-15T12:00:00Z'));
   const inbox = readFileSync(join(ctx.folder, 'inbox.md'), 'utf8');
   assert.ok(inbox.includes('Clean rollback plan'));
@@ -622,6 +630,101 @@ test('refuses symlinked inbox.md, rejects relative folder and flattens multiline
   const bullets = lines.filter((line) => line.startsWith('- '));
   assert.equal(bullets.length, 1);
   assert.equal(bullets[0], '- 2026-12-16 [pr] acme/web: First line - 2026-12-16 Injected line (https://github.com/acme/web/pull/55)');
+});
+
+test('captures a window of more than 100 merged pull requests whole and still moves last-run', () => {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  writeFileSync(join(ctx.careerHome, 'last-run'), '2026-12-15T12:00:00Z\n');
+  const prs = Array.from({ length: 150 }, (_, index) => ({
+    url: `https://github.com/acme/web/pull/${1000 + index}`,
+    title: `Change ${index}`,
+    closedAt: new Date(Date.parse('2026-12-15T13:00:00Z') + index * 60_000).toISOString().replace(/\.\d{3}Z$/, 'Z'),
+    repository: { nameWithOwner: 'acme/web' },
+  }));
+  writeFileSync(ctx.fixturesPath, JSON.stringify({ prs, assignedIssues: [], authoredIssues: [] }));
+  const res = runHook(ctx, undefined, { GH_STUB_WINDOWS: '1' });
+  assert.equal(res.status, 0, res.stderr);
+  const inbox = readFileSync(join(ctx.folder, 'inbox.md'), 'utf8');
+  assert.equal(inbox.match(/ \[pr\] /g)?.length, 150);
+  assert.notEqual(readFileSync(join(ctx.careerHome, 'last-run'), 'utf8').trim(), '2026-12-15T12:00:00Z');
+});
+
+test('keeps the windows captured before a failed search and starts the next run after them', () => {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  // Three hours with 150 merges: the whole window is full, its first 90 minutes hold 80 and are one window, and the
+  // seventh search, the first of the rest, fails.
+  const since = Math.floor(Date.now() / 1000) * 1000 - 3 * 3_600_000;
+  const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  writeFileSync(join(ctx.careerHome, 'last-run'), `${iso(since)}\n`);
+  const prs = Array.from({ length: 150 }, (_, index) => ({
+    url: `https://github.com/acme/web/pull/${1000 + index}`,
+    title: `Change ${index}`,
+    closedAt: iso(since + 630_000 + index * 60_000),
+    repository: { nameWithOwner: 'acme/web' },
+  }));
+  writeFileSync(ctx.fixturesPath, JSON.stringify({ prs, assignedIssues: [], authoredIssues: [] }));
+  const res = runHook(ctx, undefined, { GH_STUB_WINDOWS: '1', GH_STUB_FAIL_SEARCH: '7' });
+  assert.equal(res.status, 0, res.stderr);
+  const stamp = Date.parse(readFileSync(join(ctx.careerHome, 'last-run'), 'utf8').split('\n')[0]);
+  assert.ok(Math.abs(stamp - (since + 90 * 60_000)) < 60_000, iso(stamp));
+  assert.equal(readFileSync(join(ctx.folder, 'inbox.md'), 'utf8').match(/ \[pr\] /g)?.length, 80);
+});
+
+test('reads a second with more than 100 merges whole', () => {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  const since = Math.floor(Date.now() / 1000) * 1000 - 3_600_000;
+  const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  writeFileSync(join(ctx.careerHome, 'last-run'), `${iso(since)}\n`);
+  const prs = Array.from({ length: 120 }, (_, index) => ({
+    url: `https://github.com/acme/web/pull/${1000 + index}`,
+    title: `Change ${index}`,
+    closedAt: iso(since + 1_800_000),
+    repository: { nameWithOwner: 'acme/web' },
+  }));
+  writeFileSync(ctx.fixturesPath, JSON.stringify({ prs, assignedIssues: [], authoredIssues: [] }));
+  const res = runHook(ctx, undefined, { GH_STUB_WINDOWS: '1' });
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(readFileSync(join(ctx.folder, 'inbox.md'), 'utf8').match(/ \[pr\] /g)?.length, 120);
+});
+
+test('keeps a second with more than 1,000 merges pending without skipping it', () => {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  const since = Math.floor(Date.now() / 1000) * 1000 - 30_000;
+  const saturated = since + 10_000;
+  const iso = (ms) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, 'Z');
+  writeFileSync(join(ctx.careerHome, 'last-run'), `${iso(since)}\n`);
+  const prs = [
+    {
+      url: 'https://github.com/acme/web/pull/1',
+      title: 'Before burst',
+      closedAt: iso(since + 5_000),
+      repository: { nameWithOwner: 'acme/web' },
+    },
+    ...Array.from({ length: 1001 }, (_, index) => ({
+      url: `https://github.com/acme/web/pull/${1000 + index}`,
+      title: `Burst ${index}`,
+      closedAt: iso(saturated),
+      repository: { nameWithOwner: 'acme/web' },
+    })),
+    {
+      url: 'https://github.com/acme/web/pull/9999',
+      title: 'After burst',
+      closedAt: iso(since + 15_000),
+      repository: { nameWithOwner: 'acme/web' },
+    },
+  ];
+  writeFileSync(ctx.fixturesPath, JSON.stringify({ prs, assignedIssues: [], authoredIssues: [] }));
+  const res = runHook(ctx, undefined, { GH_STUB_WINDOWS: '1' });
+  assert.equal(res.status, 0, res.stderr);
+  const inbox = readFileSync(join(ctx.folder, 'inbox.md'), 'utf8');
+  assert.equal(inbox.match(/ \[pr\] /g)?.length, 1);
+  assert.ok(inbox.includes('(https://github.com/acme/web/pull/1)'));
+  const stamp = Date.parse(readFileSync(join(ctx.careerHome, 'last-run'), 'utf8').split('\n')[0]);
+  assert.equal(stamp, saturated - 1000, iso(stamp));
 });
 
 test('dates a candidate by the local date of its close, as log --from-prs does', () => {

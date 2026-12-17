@@ -18,6 +18,19 @@ import { isAbsolute, join } from 'node:path';
 const DAY_MS = 24 * 60 * 60 * 1000;
 const ANTIGRAVITY_GAP_MS = 5 * 60_000;
 const GH_TIMEOUT_MS = 10_000;
+// gh search reads at most 100 items per request inside its timeout; a full answer may have cut some.
+const SEARCH_LIMIT = 100;
+// A full one-second window is read whole: gh pages up to GitHub's 1,000 results of one search, in a longer timeout.
+const SECOND_LIMIT = 1000;
+const SECOND_TIMEOUT_MS = 60_000;
+const SEARCH_FIELDS = 'url,title,closedAt,repository';
+// The searches of one window: merged pull requests, closed issues assigned to the user and closed issues the user opened.
+const SEARCHES = [
+  ['pr', ['search', 'prs', '--author', '@me', '--merged'], '--merged-at'],
+  ['issue', ['search', 'issues', '--assignee', '@me', '--state', 'closed'], '--closed'],
+  ['issue', ['search', 'issues', '--author', '@me', '--state', 'closed'], '--closed'],
+];
+
 const GH_MAX_BUFFER = 16 * 1024 * 1024;
 const INBOX_HEADER = '# Inbox\n\n## Candidates\n\n';
 const URL_PATTERN = /^https?:\/\/[^\s()]+$/;
@@ -117,10 +130,10 @@ function readLastRun(stampPath, now) {
   }
 }
 
-function ghSearch(args) {
+function ghSearch(args, timeout = GH_TIMEOUT_MS) {
   const run = spawnSync('gh', args, {
     encoding: 'utf8',
-    timeout: GH_TIMEOUT_MS,
+    timeout,
     maxBuffer: GH_MAX_BUFFER,
     killSignal: 'SIGKILL',
     windowsHide: true,
@@ -131,6 +144,39 @@ function ghSearch(args) {
     return Array.isArray(parsed) ? parsed : null;
   } catch {
     return null;
+  }
+}
+
+// The items closed or merged from `since` to `now`, window by window from the oldest on: a window whose answer is full,
+// which may have cut items, is searched again over its earlier half, down to one second, and a full second is read with
+// gh's paging up to GitHub's cap of 1,000 results. Yields each finished window's groups and end, and stops at the first
+// failed search or second that still fills the 1,000-result cap, so the caller can keep every window finished before it.
+function* captureWindows(since, now) {
+  let from = since;
+  while (from.getTime() <= now.getTime()) {
+    let to = now;
+    let found;
+    for (;;) {
+      found = SEARCHES.map(([, args, qualifier]) =>
+        ghSearch([...args, qualifier, `${isoSeconds(from)}..${isoSeconds(to)}`, '--limit', String(SEARCH_LIMIT), '--json', SEARCH_FIELDS]),
+      );
+      if (found.some((items) => items === null)) return;
+      if (found.every((items) => items.length < SEARCH_LIMIT)) break;
+      if (to.getTime() === from.getTime()) {
+        const second = `${isoSeconds(from)}..${isoSeconds(to)}`;
+        found = SEARCHES.map(([, args, qualifier], index) =>
+          found[index].length < SEARCH_LIMIT
+            ? found[index]
+            : ghSearch([...args, qualifier, second, '--limit', String(SECOND_LIMIT), '--json', SEARCH_FIELDS], SECOND_TIMEOUT_MS),
+        );
+        // A second that could not be read whole, or hit GitHub's 1,000-result cap, stays pending for the next run.
+        if (found.some((items) => items === null || items.length >= SECOND_LIMIT)) return;
+        break;
+      }
+      to = new Date(from.getTime() + Math.floor((to.getTime() - from.getTime()) / 2000) * 1000);
+    }
+    yield { groups: SEARCHES.map(([kind], index) => [kind, found[index]]), to };
+    from = new Date(to.getTime() + 1000);
   }
 }
 
@@ -354,36 +400,30 @@ function run() {
   const inbox = readExistingInbox(inboxPath);
   if (!inbox.ok) return;
 
-  const sinceIso = isoSeconds(lastRun.since);
   const reviewsSinceIso = isoSeconds(lastRun.reviewsSince);
-  const prs = ghSearch([
-    'search', 'prs', '--author', '@me', '--merged', '--merged-at', `>=${sinceIso}`,
-    '--limit', '100', '--json', 'url,title,closedAt,repository',
-  ]);
-  if (prs === null) return;
-
-  const assignedIssues = ghSearch([
-    'search', 'issues', '--assignee', '@me', '--state', 'closed', '--closed', `>=${sinceIso}`,
-    '--limit', '100', '--json', 'url,title,closedAt,repository',
-  ]);
-  if (assignedIssues === null) return;
-
-  const authoredIssues = ghSearch([
-    'search', 'issues', '--author', '@me', '--state', 'closed', '--closed', `>=${sinceIso}`,
-    '--limit', '100', '--json', 'url,title,closedAt,repository',
-  ]);
-  if (authoredIssues === null) return;
+  // Each finished window is appended and saved at once: a run that fails or is stopped later keeps it, and the next
+  // run starts after it. The reviews window stays pending until the reviews are read below.
+  let captured = null;
+  let exists = inbox.exists;
+  for (const { groups, to } of captureWindows(lastRun.since, now)) {
+    const lines = collectCandidates(groups, inbox.urls, localDate(now));
+    if (lines.length > 0) appendCandidates(inboxPath, exists, lines);
+    exists ||= lines.length > 0;
+    writeLastRun(stampPath, to, false, lastRun.reviewsSince);
+    captured = to;
+  }
+  if (captured === null) return;
 
   // Keep PR and issue capture moving when the review query fails, and preserve the review window in last-run for retry.
   const reviews = ghReviews(reviewsSinceIso);
 
   const lines = collectCandidates(
-    [['pr', prs], ['issue', assignedIssues], ['issue', authoredIssues], ['review', reviews ?? []]],
+    [['review', reviews ?? []]],
     inbox.urls,
     localDate(now),
   );
-  if (lines.length > 0) appendCandidates(inboxPath, inbox.exists, lines);
-  writeLastRun(stampPath, now, reviews !== null, lastRun.reviewsSince);
+  if (lines.length > 0) appendCandidates(inboxPath, exists, lines);
+  writeLastRun(stampPath, captured, reviews !== null, lastRun.reviewsSince);
 }
 
 const args = process.argv.slice(2);
