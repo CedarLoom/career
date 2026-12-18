@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.5.1](https://github.com/CedarLoom/career/compare/v0.5.0...v0.5.1) (2026-12-18)
+
+
+### Bug fixes
+
+* **hooks:** capture every item of a window, also past 100 per search ([#38](https://github.com/CedarLoom/career/issues/38)) ([5431ace](https://github.com/CedarLoom/career/commit/5431ace9d6caa34732fcacffc7ed5134dc942c87))
+* **hooks:** capture in a detached process, so a host's session-end budget never ends it ([#40](https://github.com/CedarLoom/career/issues/40)) ([5299b00](https://github.com/CedarLoom/career/commit/5299b00c318021895b0d7cc48137ac6a12d67971))
+
 ## [0.5.0](https://github.com/CedarLoom/career/compare/v0.4.0...v0.5.0) (2026-12-17)
 
 
