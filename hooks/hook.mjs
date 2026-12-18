@@ -376,8 +376,10 @@ function collectCandidates(groups, seenUrls, fallbackDate) {
   return items.map((item) => item.line);
 }
 
-// Takes a stale lock away; false when another capture took or renewed it first, which then keeps it.
-function removeStaleLock(path, stale) {
+// Takes a stale lock away; false when another capture holds or replaced it first, which then keeps it.
+function removeStaleLock(path) {
+  const stale = lstatSync(path);
+  if (!stale.isFile() || Date.now() - stale.mtimeMs <= LOCK_STALE_MS) return false;
   const moved = `${path}.${process.pid}`;
   renameSync(path, moved);
   const taken = lstatSync(moved);
@@ -392,13 +394,14 @@ function removeStaleLock(path, stale) {
 // Runs capture(renew) while holding the lock at `path`; does nothing while another capture holds it.
 function withCaptureLock(path, capture) {
   let fd;
-  try {
-    fd = openSync(path, 'wx', 0o600);
-  } catch (error) {
-    if (error.code !== 'EEXIST') throw error;
-    const lock = lstatSync(path);
-    if (!lock.isFile() || Date.now() - lock.mtimeMs <= LOCK_STALE_MS || !removeStaleLock(path, lock)) return;
-    fd = openSync(path, 'wx', 0o600);
+  for (let retried = false; ; retried = true) {
+    try {
+      fd = openSync(path, constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | constants.O_NOFOLLOW, 0o600);
+      break;
+    } catch (error) {
+      if (error.code !== 'EEXIST') throw error;
+      if (retried || !removeStaleLock(path)) return;
+    }
   }
 
   try {
