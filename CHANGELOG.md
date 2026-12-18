@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2](https://github.com/CedarLoom/career/compare/v0.5.1...v0.5.2) (2026-12-18)
+
+
+### Documentation
+
+* write down the CI deviations from the shared checklist ([#44](https://github.com/CedarLoom/career/issues/44)) ([a91d7cd](https://github.com/CedarLoom/career/commit/a91d7cd16c8978b4134d28159e2f14e3a5f39033))
+
 ## [0.5.1](https://github.com/CedarLoom/career/compare/v0.5.0...v0.5.1) (2026-12-18)
 
 
