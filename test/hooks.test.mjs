@@ -3,7 +3,8 @@
 import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,9 +33,11 @@ function makeEnv() {
   writeFileSync(
     ghStub,
     `#!${process.execPath}
-import { appendFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 const args = process.argv.slice(2);
 if (process.env.GH_STUB_LOG) appendFileSync(process.env.GH_STUB_LOG, JSON.stringify(args) + '\\n');
+const release = process.env.GH_STUB_RELEASE;
+while (release && !existsSync(release)) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 25);
 if (args[0] === 'api' && process.env.GH_STUB_API_STAMP_PATH) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1100);
   const stamp = new Date().toISOString().replace(/\\.\\d{3}Z$/, 'Z') + '\\n';
@@ -112,6 +115,7 @@ function runHook(ctx, args = ['--host', 'claude-code'], extraEnv = {}, stdin = '
       ...extraEnv,
     },
     input: stdin,
+    timeout: extraEnv.GH_STUB_RELEASE ? 5000 : undefined,
     encoding: 'utf8',
   });
 }
@@ -154,6 +158,60 @@ test('does nothing when capture is false or omitted', () => {
   assert.equal(existsSync(join(ctx.careerHome, 'last-run')), false);
 });
 
+function runCapture(ctx, args = ['--host', 'claude-code'], extraEnv, stdin) {
+  return runHook(ctx, [...args, '--capture'], extraEnv, stdin);
+}
+
+async function waitFor(ready) {
+  const deadline = Date.now() + 20_000;
+  while (!ready()) {
+    assert.ok(Date.now() < deadline, 'Timed out waiting for background capture');
+    await delay(25);
+  }
+}
+
+async function waitForInbox(ctx, expected) {
+  const path = join(ctx.folder, 'inbox.md');
+  await waitFor(() => existsSync(path) && readFileSync(path, 'utf8').includes(expected)
+    && !existsSync(join(ctx.careerHome, 'capture.lock')));
+}
+
+function captureFixture() {
+  const ctx = makeEnv();
+  writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
+  writeFileSync(ctx.fixturesPath, JSON.stringify({
+    prs: [{ url: 'https://github.com/acme/web/pull/37', title: 'Ship checkout', closedAt: '2026-12-16T10:00:00Z' }],
+  }));
+  return ctx;
+}
+
+test('session end returns while gh is blocked and capture finishes after release', async () => {
+  const ctx = captureFixture();
+  const release = join(ctx.base, 'release');
+  const res = runHook(ctx, undefined, { GH_STUB_RELEASE: release });
+  assert.equal(res.status, 0, res.stderr);
+  await waitFor(() => existsSync(ctx.log));
+  assert.equal(existsSync(join(ctx.folder, 'inbox.md')), false);
+  writeFileSync(release, '');
+  await waitForInbox(ctx, '- 2026-12-16 [pr] Ship checkout (https://github.com/acme/web/pull/37)\n');
+});
+
+test('capture leaves a fresh lock alone and recovers a stale lock', () => {
+  const ctx = captureFixture();
+  const lock = join(ctx.careerHome, 'capture.lock');
+  const inbox = join(ctx.folder, 'inbox.md');
+  writeFileSync(lock, '123');
+  assert.equal(runCapture(ctx).status, 0);
+  assert.equal(existsSync(inbox), false);
+  assert.equal(readFileSync(lock, 'utf8'), '123');
+
+  const stale = new Date(Date.now() - 16 * 60_000);
+  utimesSync(lock, stale, stale);
+  assert.equal(runCapture(ctx).status, 0);
+  assert.equal(readFileSync(inbox, 'utf8'), '# Inbox\n\n## Candidates\n\n- 2026-12-16 [pr] Ship checkout (https://github.com/acme/web/pull/37)\n');
+  assert.equal(existsSync(lock), false);
+});
+
 test('appends PR and issue candidates to inbox.md and never writes a win line', () => {
   const ctx = makeEnv();
   mkdirSync(join(ctx.folder, 'wins'), { recursive: true });
@@ -188,7 +246,7 @@ test('appends PR and issue candidates to inbox.md and never writes a win line', 
     }),
   );
 
-  const res = runHook(ctx);
+  const res = runCapture(ctx);
   assert.equal(res.status, 0, res.stderr);
   assert.equal(res.stdout, '');
 
@@ -247,7 +305,7 @@ test('deduplicates by URL across runs and queries gh since the last-run stamp', 
     }),
   );
 
-  const res = runHook(ctx);
+  const res = runCapture(ctx);
   assert.equal(res.status, 0, res.stderr);
 
   const calls = readCalls(ctx.log);
@@ -300,7 +358,7 @@ test('appends approving reviews with a comment by people who work on the reposit
     }),
   );
 
-  assert.equal(runHook(ctx).status, 0);
+  assert.equal(runCapture(ctx).status, 0);
   assert.equal(
     readFileSync(join(ctx.folder, 'inbox.md'), 'utf8'),
     [
@@ -329,7 +387,7 @@ test('a URL quoted in a candidate line does not hide that URL as a later candida
     }),
   );
 
-  assert.equal(runHook(ctx).status, 0);
+  assert.equal(runCapture(ctx).status, 0);
   assert.match(
     readFileSync(join(ctx.folder, 'inbox.md'), 'utf8'),
     /\n- 2026-12-16 \[pr\] acme\/web: Follow-up \(https:\/\/github\.com\/acme\/web\/pull\/50\)\n$/,
@@ -365,7 +423,7 @@ test('a failed review query appends PR candidates and recovers the missed review
     }),
   );
 
-  assert.equal(runHook(ctx, ['--host', 'claude-code'], { GH_STUB_API_EXIT: '1' }).status, 0);
+  assert.equal(runCapture(ctx, ['--host', 'claude-code'], { GH_STUB_API_EXIT: '1' }).status, 0);
   assert.ok(readFileSync(join(ctx.folder, 'inbox.md'), 'utf8').includes('(https://github.com/acme/web/pull/77)'));
   const stampAfterFailure = readFileSync(join(ctx.careerHome, 'last-run'), 'utf8').trim().split('\n');
   assert.equal(stampAfterFailure.length, 2);
@@ -373,7 +431,7 @@ test('a failed review query appends PR candidates and recovers the missed review
   assert.equal(stampAfterFailure[1], 'reviews=2026-12-15T12:00:00Z');
 
   // Next run advances PR/issue searches to the new stamp while retrying reviews from the preserved checkpoint.
-  assert.equal(runHook(ctx).status, 0);
+  assert.equal(runCapture(ctx).status, 0);
   const calls = readCalls(ctx.log);
   assert.equal(calls.length, 8);
   assert.ok(calls[4].some((arg) => arg.startsWith(`${stampAfterFailure[0]}..`)));
@@ -437,7 +495,7 @@ test('paginates search and per-PR review pages, and preserves the review checkpo
     }),
   );
 
-  assert.equal(runHook(ctx).status, 0);
+  assert.equal(runCapture(ctx).status, 0);
   const inbox = readFileSync(join(ctx.folder, 'inbox.md'), 'utf8');
   assert.ok(inbox.includes('Earlier review page praise'));
   assert.ok(inbox.includes('Second search page praise'));
@@ -457,7 +515,7 @@ test('paginates search and per-PR review pages, and preserves the review checkpo
       },
     }),
   );
-  assert.equal(runHook(ctx).status, 0);
+  assert.equal(runCapture(ctx).status, 0);
   const partialStamp = readFileSync(join(ctx.careerHome, 'last-run'), 'utf8').trim().split('\n');
   assert.equal(partialStamp.length, 2);
   assert.equal(partialStamp[1], 'reviews=2026-12-15T12:00:00Z');
@@ -486,7 +544,7 @@ test('handles review responses over 1 MiB without hitting ENOBUFS', () => {
   }));
   writeFileSync(ctx.fixturesPath, JSON.stringify({ reviews: nodes }));
 
-  assert.equal(runHook(ctx).status, 0);
+  assert.equal(runCapture(ctx).status, 0);
   const inbox = readFileSync(join(ctx.folder, 'inbox.md'), 'utf8');
   assert.ok(inbox.includes('(https://github.com/acme/web/pull/11#pullrequestreview-1)'));
   assert.match(readFileSync(join(ctx.careerHome, 'last-run'), 'utf8').trim(), /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
@@ -498,7 +556,7 @@ test('a stale failed review query does not regress a newer successful last-run s
   writeFileSync(join(ctx.careerHome, 'last-run'), '2026-12-15T12:00:00Z\n');
   const stampPath = join(ctx.careerHome, 'last-run');
 
-  const res = runHook(ctx, ['--host', 'claude-code'], {
+  const res = runCapture(ctx, ['--host', 'claude-code'], {
     GH_STUB_API_EXIT: '1',
     GH_STUB_API_STAMP_PATH: stampPath,
   });
@@ -515,24 +573,24 @@ test('does nothing and never fails when gh is missing, signed out, offline or re
   const initialStamp = '2026-12-14T00:00:00Z\n';
   writeFileSync(join(ctx.careerHome, 'last-run'), initialStamp);
 
-  const missingGh = runHook(ctx, ['--host', 'claude-code'], { PATH: '' });
+  const missingGh = runCapture(ctx, ['--host', 'claude-code'], { PATH: '' });
   assert.equal(missingGh.status, 0);
 
-  const signedOut = runHook(ctx, ['--host', 'codex'], { GH_STUB_EXIT: '4', GH_STUB_STDERR: 'not logged in\n' });
+  const signedOut = runCapture(ctx, ['--host', 'codex'], { GH_STUB_EXIT: '4', GH_STUB_STDERR: 'not logged in\n' });
   assert.equal(signedOut.status, 0);
 
-  const offline = runHook(ctx, ['--host', 'antigravity'], { GH_STUB_EXIT: '1', GH_STUB_STDERR: 'no route to host\n' });
+  const offline = runCapture(ctx, ['--host', 'antigravity'], { GH_STUB_EXIT: '1', GH_STUB_STDERR: 'no route to host\n' });
   assert.equal(offline.status, 0);
-  assert.equal(offline.stdout, '{"decision":"stop"}');
+  assert.equal(offline.stdout, '');
 
-  const badJson = runHook(ctx, ['--host', 'claude-code'], { GH_STUB_RAW: 'not-json' });
+  const badJson = runCapture(ctx, ['--host', 'claude-code'], { GH_STUB_RAW: 'not-json' });
   assert.equal(badJson.status, 0);
 
   assert.equal(existsSync(join(ctx.folder, 'inbox.md')), false);
   assert.equal(readFileSync(join(ctx.careerHome, 'last-run'), 'utf8'), initialStamp);
 });
 
-test('each host manifest command runs hooks/hook.mjs end-to-end and skips Antigravity subagents', () => {
+test('each host manifest command runs hooks/hook.mjs end-to-end and skips Antigravity subagents', async () => {
   const claudeCmd = readJson('hooks/hooks.json').hooks.SessionEnd[0].hooks[0].command;
   const codexCmd = readJson('hooks/codex.json').hooks.SessionEnd[0].hooks[0].command;
   const agyCmd = readJson('hooks.json')['cedarloom-career'].Stop[0].command;
@@ -568,21 +626,18 @@ test('each host manifest command runs hooks/hook.mjs end-to-end and skips Antigr
     });
     assert.equal(res.status, 0, `${host}: ${res.stderr}`);
     assert.equal(res.stdout, expectedStdout, host);
-    assert.ok(readFileSync(join(ctx.folder, 'inbox.md'), 'utf8').includes(`PR via ${host}`), host);
+    await waitForInbox(ctx, `PR via ${host}`);
   }
 
-  // Antigravity subagent stop must skip gh and still allow stopping.
+  // Antigravity subagent stop must skip gh and still allow stopping; the capture, which gets the payload, skips it too.
   const subCtx = makeEnv();
   writeFileSync(join(subCtx.careerHome, 'config.json'), JSON.stringify({ folder: subCtx.folder, capture: true }));
-  const subRes = runHook(
-    subCtx,
-    ['--host', 'antigravity'],
-    {},
-    JSON.stringify({ hookEventName: 'Stop', conversationId: 'sub-1', rootConversationId: 'root-1' }),
-  );
+  const subPayload = JSON.stringify({ hookEventName: 'Stop', conversationId: 'sub-1', rootConversationId: 'root-1' });
+  assert.equal(runCapture(subCtx, ['--host', 'antigravity'], {}, subPayload).status, 0);
+  assert.deepEqual(readCalls(subCtx.log), []);
+  const subRes = runHook(subCtx, ['--host', 'antigravity'], {}, subPayload);
   assert.equal(subRes.status, 0);
   assert.equal(subRes.stdout, '{"decision":"stop"}');
-  assert.deepEqual(readCalls(subCtx.log), []);
 });
 
 test('refuses symlinked inbox.md, rejects relative folder and flattens multiline titles', () => {
@@ -598,7 +653,7 @@ test('refuses symlinked inbox.md, rejects relative folder and flattens multiline
       prs: [{ url: 'https://github.com/acme/web/pull/99', title: 'Test', closedAt: '2026-12-16T10:00:00Z', repository: { nameWithOwner: 'acme/web' } }],
     }),
   );
-  const symRes = runHook(symCtx);
+  const symRes = runCapture(symCtx);
   assert.equal(symRes.status, 0);
   assert.equal(readFileSync(outside, 'utf8'), 'keep me\n');
   assert.equal(existsSync(join(symCtx.careerHome, 'last-run')), false);
@@ -625,7 +680,7 @@ test('refuses symlinked inbox.md, rejects relative folder and flattens multiline
       ],
     }),
   );
-  assert.equal(runHook(lineCtx).status, 0);
+  assert.equal(runCapture(lineCtx).status, 0);
   const lines = readFileSync(join(lineCtx.folder, 'inbox.md'), 'utf8').trim().split('\n');
   const bullets = lines.filter((line) => line.startsWith('- '));
   assert.equal(bullets.length, 1);
@@ -643,7 +698,7 @@ test('captures a window of more than 100 merged pull requests whole and still mo
     repository: { nameWithOwner: 'acme/web' },
   }));
   writeFileSync(ctx.fixturesPath, JSON.stringify({ prs, assignedIssues: [], authoredIssues: [] }));
-  const res = runHook(ctx, undefined, { GH_STUB_WINDOWS: '1' });
+  const res = runCapture(ctx, undefined, { GH_STUB_WINDOWS: '1' });
   assert.equal(res.status, 0, res.stderr);
   const inbox = readFileSync(join(ctx.folder, 'inbox.md'), 'utf8');
   assert.equal(inbox.match(/ \[pr\] /g)?.length, 150);
@@ -665,7 +720,7 @@ test('keeps the windows captured before a failed search and starts the next run 
     repository: { nameWithOwner: 'acme/web' },
   }));
   writeFileSync(ctx.fixturesPath, JSON.stringify({ prs, assignedIssues: [], authoredIssues: [] }));
-  const res = runHook(ctx, undefined, { GH_STUB_WINDOWS: '1', GH_STUB_FAIL_SEARCH: '7' });
+  const res = runCapture(ctx, undefined, { GH_STUB_WINDOWS: '1', GH_STUB_FAIL_SEARCH: '7' });
   assert.equal(res.status, 0, res.stderr);
   const stamp = Date.parse(readFileSync(join(ctx.careerHome, 'last-run'), 'utf8').split('\n')[0]);
   assert.ok(Math.abs(stamp - (since + 90 * 60_000)) < 60_000, iso(stamp));
@@ -685,7 +740,7 @@ test('reads a second with more than 100 merges whole', () => {
     repository: { nameWithOwner: 'acme/web' },
   }));
   writeFileSync(ctx.fixturesPath, JSON.stringify({ prs, assignedIssues: [], authoredIssues: [] }));
-  const res = runHook(ctx, undefined, { GH_STUB_WINDOWS: '1' });
+  const res = runCapture(ctx, undefined, { GH_STUB_WINDOWS: '1' });
   assert.equal(res.status, 0, res.stderr);
   assert.equal(readFileSync(join(ctx.folder, 'inbox.md'), 'utf8').match(/ \[pr\] /g)?.length, 120);
 });
@@ -718,7 +773,7 @@ test('keeps a second with more than 1,000 merges pending without skipping it', (
     },
   ];
   writeFileSync(ctx.fixturesPath, JSON.stringify({ prs, assignedIssues: [], authoredIssues: [] }));
-  const res = runHook(ctx, undefined, { GH_STUB_WINDOWS: '1' });
+  const res = runCapture(ctx, undefined, { GH_STUB_WINDOWS: '1' });
   assert.equal(res.status, 0, res.stderr);
   const inbox = readFileSync(join(ctx.folder, 'inbox.md'), 'utf8');
   assert.equal(inbox.match(/ \[pr\] /g)?.length, 1);
@@ -736,12 +791,12 @@ test('dates a candidate by the local date of its close, as log --from-prs does',
       prs: [{ url: 'https://github.com/acme/web/pull/7', title: 'Late merge', closedAt: '2026-11-05T03:00:00Z', repository: { nameWithOwner: 'acme/web' } }],
     }),
   );
-  const res = runHook(ctx, ['--host', 'claude-code'], { TZ: 'America/New_York' });
+  const res = runCapture(ctx, ['--host', 'claude-code'], { TZ: 'America/New_York' });
   assert.equal(res.status, 0, res.stderr);
   assert.match(readFileSync(join(ctx.folder, 'inbox.md'), 'utf8'), /^- 2026-11-04 \[pr\] acme\/web: Late merge/m);
 });
 
-test('Antigravity, which runs the hook after every turn, captures at most once in five minutes', () => {
+test('Antigravity, which runs the hook after every turn, captures at most once in five minutes', async () => {
   const ctx = makeEnv();
   writeFileSync(join(ctx.careerHome, 'config.json'), JSON.stringify({ folder: ctx.folder, capture: true }));
   writeFileSync(join(ctx.careerHome, 'last-run'), `${new Date(Date.now() - 60_000).toISOString().replace(/\.\d{3}Z$/, 'Z')}\n`);
@@ -751,5 +806,5 @@ test('Antigravity, which runs the hook after every turn, captures at most once i
   assert.deepEqual(readCalls(ctx.log), []);
   writeFileSync(join(ctx.careerHome, 'last-run'), `${new Date(Date.now() - 6 * 60_000).toISOString().replace(/\.\d{3}Z$/, 'Z')}\n`);
   runHook(ctx, ['--host', 'antigravity'], {}, '{"hookEventName":"Stop","conversationId":"c1"}');
-  assert.notDeepEqual(readCalls(ctx.log), []);
+  await waitFor(() => existsSync(join(ctx.careerHome, 'last-run')) && existsSync(ctx.log) && !existsSync(join(ctx.careerHome, 'capture.lock')));
 });

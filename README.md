@@ -81,11 +81,11 @@ A lesson, praise or feedback you received is a learning, one line in `learnings/
 - 2026-11-12 Clear write-up of the cache design [type:: praise] [from:: a staff engineer] (source: chat)
 ```
 
-The fields are the Dataview inline fields that [Obsidian](https://obsidian.md/) reads, so the folder opens as an Obsidian vault. Writes to wins, learnings, criteria, goals and digests only add: no line or file is changed or deleted. `log` removes handled candidate lines from `inbox.md`. The config is `config.json` in `$CAREER_HOME`, by default `~/.config/career/`, alongside `last-run` when capture is on.
+The fields are the Dataview inline fields that [Obsidian](https://obsidian.md/) reads, so the folder opens as an Obsidian vault. Writes to wins, learnings, criteria, goals and digests only add: no line or file is changed or deleted. `log` removes handled candidate lines from `inbox.md`. The config is `config.json` in `$CAREER_HOME`, by default `~/.config/career/`, alongside `last-run` when capture is on, and `capture.lock` while a capture runs.
 
 ## Session-end capture
 
-When `capture` is `true` in `config.json` (off by default, configured in `setup`), a local Node hook runs at session end in Claude Code and Codex, and in Antigravity, which has no session end, after a turn at most once in five minutes. It makes no model call and uses no tokens.
+When `capture` is `true` in `config.json` (off by default, configured in `setup`), a local Node hook starts background capture at session end in Claude Code and Codex, and in Antigravity, which has no session end, after a turn at most once in five minutes. It makes no model call and uses no tokens.
 
 - Reads merged pull requests, closed issues and approving reviews with a comment on your pull requests since `$CAREER_HOME/last-run` with `gh`, deduplicates by URL and appends candidate lines to `inbox.md`, each dated by the local date it closed.
 - Never writes win or learning lines, or touches `wins/` and `learnings/`. You confirm candidates into wins and learnings the next time you run `log`.
