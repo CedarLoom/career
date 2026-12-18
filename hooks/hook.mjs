@@ -376,12 +376,30 @@ function collectCandidates(groups, seenUrls, fallbackDate) {
   return items.map((item) => item.line);
 }
 
-// Takes a stale lock away; false when another capture took or renewed it first, which then keeps it.
-function removeStaleLock(path, stale) {
+// The status of the file at `path`, read through its descriptor; undefined for a link or no file.
+function statFile(path) {
+  let fd;
+  try {
+    fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  } catch {
+    return undefined;
+  }
+  try {
+    return fstatSync(fd);
+  } finally {
+    closeSync(fd);
+  }
+}
+
+// Takes the lock at `path` away when it is stale; false while it is fresh, or when another capture took or renewed it
+// first, which then keeps it.
+function removeStaleLock(path) {
+  const stale = statFile(path);
+  if (!stale?.isFile() || Date.now() - stale.mtimeMs <= LOCK_STALE_MS) return false;
   const moved = `${path}.${process.pid}`;
   renameSync(path, moved);
-  const taken = lstatSync(moved);
-  if (taken.dev === stale.dev && taken.ino === stale.ino) {
+  const taken = statFile(moved);
+  if (taken?.dev === stale.dev && taken.ino === stale.ino) {
     unlinkSync(moved);
     return true;
   }
@@ -396,8 +414,7 @@ function withCaptureLock(path, capture) {
     fd = openSync(path, 'wx', 0o600);
   } catch (error) {
     if (error.code !== 'EEXIST') throw error;
-    const lock = lstatSync(path);
-    if (!lock.isFile() || Date.now() - lock.mtimeMs <= LOCK_STALE_MS || !removeStaleLock(path, lock)) return;
+    if (!removeStaleLock(path)) return;
     fd = openSync(path, 'wx', 0o600);
   }
 
@@ -410,7 +427,7 @@ function withCaptureLock(path, capture) {
   } finally {
     const owned = fstatSync(fd);
     closeSync(fd);
-    const current = lstatSync(path, { throwIfNoEntry: false });
+    const current = statFile(path);
     if (current?.dev === owned.dev && current.ino === owned.ino) unlinkSync(path);
   }
 }
