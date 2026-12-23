@@ -2,7 +2,7 @@
 
 ## Commands
 
-- `node --test`: every check. It needs no install. Run it after your last edit, before every push. Never use `--no-verify`.
+- `node --test`: the manifest, skill and hook tests. It needs no install. CI adds the shared gates and CodeQL (`ci.yml`). Run it after your last edit, before every push. Never use `--no-verify`.
 
 ## Code
 
