@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.3](https://github.com/CedarLoom/career/compare/v0.5.2...v0.5.3) (2026-12-24)
+
+
+### Documentation
+
+* a leaner AGENTS.md ([#54](https://github.com/CedarLoom/career/issues/54)) ([cb2fa51](https://github.com/CedarLoom/career/commit/cb2fa51a8b5ccff632ba1f4efde83111a7376f41))
+
 ## [0.5.2](https://github.com/CedarLoom/career/compare/v0.5.1...v0.5.2) (2026-12-18)
 
 
