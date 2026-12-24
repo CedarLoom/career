@@ -2,19 +2,16 @@
 
 ## Commands
 
-- `node --test`: the manifest and skill checks in `test/`. CI runs them in `.github/workflows/ci.yml` on Node.js 26.
-- Before every push, after your last edit: run `node --test`. Never use `--no-verify`.
+- `node --test`: the manifest, skill and hook tests. It needs no install. CI adds the shared gates and CodeQL (`ci.yml`). Run it after your last edit, before every push. Never use `--no-verify`.
 
-## Repo rules
+## Code
 
-- career is one skill, `skills/career/`, with its modes in `references/`. It runs only when the user types it: its front matter keeps `disable-model-invocation: true`, and `agents/openai.yaml` keeps `allow_implicit_invocation: false`.
-- career writes only into the folder the user picked and its own `config.json`, `last-run` and `capture.lock` in `$CAREER_HOME`. Writes to wins, learnings, criteria, goals and digests are additive: add lines and files, never change or delete one. Only `log` clears handled candidate lines from `inbox.md`, and the session-end hook appends only candidate lines to `inbox.md`.
-- Critical: a change that lets career change or delete a line or file the user has, write outside the picked folder, or send wins anywhere.
-- The four manifests (`.claude-plugin/`, `.codex-plugin/`, `.antigravity-plugin/`, `.github/plugin/`) carry one name and one version; release-please bumps the versions.
-- Every action is pinned to a full commit SHA with its version comment; each job gets the least `permissions` it needs.
-- No em dashes or emojis in tracked text.
-
-## Every change considers
-
-- Targets: the plugin installs alone in Claude Code, Codex, Antigravity and Copilot CLI.
-- Commit subjects and pull request titles: [Conventional Commits 1.0.0](https://www.conventionalcommits.org/en/v1.0.0/).
+- The user's files are the risk here. A change is critical when it lets career change or delete a line or file the user has, write outside the picked folder, or send wins anywhere.
+- career writes only into the folder the user picked, and `config.json`, `last-run` and `capture.lock` in `$CAREER_HOME`.
+- Writes to wins, learnings, criteria, goals and digests only add lines and files. They never change or delete one.
+- Only `log` clears lines from `inbox.md`, and only handled candidates. The session-end hook only appends candidates there.
+- career runs only when the user types it. Never loosen `disable-model-invocation` or `allow_implicit_invocation`.
+- The plugin installs alone in Claude Code, Codex, Antigravity and Copilot CLI. A change works in all four.
+- release-please sets the version in the four manifests. Never change it by hand.
+- Each workflow job gets the least `permissions` it needs.
+- No emojis in tracked text. The tests catch only em dashes.
