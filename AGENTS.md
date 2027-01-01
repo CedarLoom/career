@@ -14,4 +14,3 @@
 - The plugin installs alone in Claude Code, Codex, Antigravity and Copilot CLI. A change works in all four.
 - release-please sets the version in the four manifests. Never change it by hand.
 - Each workflow job gets the least `permissions` it needs.
-- No emojis in tracked text. The tests catch only em dashes.
